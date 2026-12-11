@@ -426,3 +426,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .cal2 button{flex:1;margin:0}
 .sec{background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:14px;font-weight:600}
 .sec.sm{padding:11px 12px;font-size:14px}
+.part{font-size:12.5px;font-weight:700;color:var(--acc-ink);margin:14px 0 2px;padding-left:2px}
+.part:first-child{margin-top:2px}
+.nday p{font-size:14px;color:var(--sub);line-height:1.55}
+.leg .free{display:block;color:var(--acc-ink);font-weight:600;margin-bottom:2px}

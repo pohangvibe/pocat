@@ -447,6 +447,10 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .cal2 button{flex:1;margin:0}
 .sec{background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:14px;font-weight:600}
 .sec.sm{padding:11px 12px;font-size:14px}
+.part{font-size:12.5px;font-weight:700;color:var(--acc-ink);margin:14px 0 2px;padding-left:2px}
+.part:first-child{margin-top:2px}
+.nday p{font-size:14px;color:var(--sub);line-height:1.55}
+.leg .free{display:block;color:var(--acc-ink);font-weight:600;margin-bottom:2px}
 
 </style>
 </head>
@@ -779,15 +783,20 @@ function score(v,o){
 function plan(o){
   const d=(o.dayTrip||o.tomorrow)?tomorrow():today(), seq=[], used=new Set(), cnt={};
   let t=o.from, pos=o.start;
-  const maxStops=(o.pace==='calm'?3:5)+(o.dayTrip?2:0)+(o.bar?1:0), maxMove=o.maxMove||(o.dayTrip?60:30);
-  const MEALS=[[690,810],[1050,1200]];
+  const full=o.dayTrip&&o.until-o.from>=480, foodCap=full?2:1, ate=[false,false];
+  const maxStops=full?(o.pace==='calm'?9:11)+(o.bar?1:0):(o.pace==='calm'?3:5)+(o.dayTrip?2:0)+(o.bar?1:0), maxMove=o.maxMove||(o.dayTrip?60:30);
+  const MEALS=full?[[690,810],[1090,1200]]:[[690,810],[1050,1200]];
   const pool=ALL.filter(v=>!o.ex.has(v.id)&&(o.dayTrip||!v.day));
-  while(seq.length<maxStops){
+  let guard=0;
+  while(seq.length<maxStops&&guard++<60){
     const has=k=>cnt[k]||0;
-    const mealDue=!has('food')&&MEALS.some(([s,e])=>t>=s-40&&t<=e);
+    // 하루 풀코스: 저녁과 야경 자리는 남겨 두고, 자리가 부족하면 그 사이는 자유 시간으로
+    if(full&&!ate[1]&&t<1050&&seq.length>=maxStops-2){ t=1050; continue; }
+    const mealDue=full?MEALS.some(([s,e],i)=>!ate[i]&&t>=s-40&&t<=e):!has('food')&&MEALS.some(([s,e])=>t>=s-40&&t<=e);
     let tiers;
     if(mealDue) tiers=[['food']];
     else if(o.bar&&!has('bar')&&t>=Math.max(1140,o.until-160)) tiers=[['bar'],['sight','exp']];
+    else if(full&&ate[1]&&t>=1110) tiers=o.bar&&!has('bar')?[['bar'],['sight']]:[['sight'],['bar','cafe']];
     else if((o.cafe||(o.taste&&o.taste.eat==='oceancafe'&&o.cafe!==false))&&!has('cafe')&&has('food')) tiers=[['cafe'],['sight','exp','shop']];
     else if(has('food')&&!has('cafe')&&o.cafe!==false&&o.pace==='calm') tiers=[['cafe','sight','exp']];
     else if(has('food')&&t>=Math.max(1170,o.until-110)&&o.pace==='lively'&&!has('bar')&&o.bar!==false) tiers=[['bar','sight']];
@@ -796,16 +805,19 @@ function plan(o){
     for(const kinds of tiers){
       for(const v of pool){
         if(used.has(v.id)||!kinds.includes(v.kind)) continue;
-        if((v.kind==='sight'&&has('sight')>=3)||(['shop','exp','cafe','bar','food'].includes(v.kind)&&has(v.kind)>=1)) continue;
+        if((v.kind==='sight'&&has('sight')>=(full?5:3))||(v.kind==='food'&&has('food')>=foodCap)||(v.kind==='cafe'&&has('cafe')>=(full?2:1))||(['shop','exp','bar'].includes(v.kind)&&has(v.kind)>=1)) continue;
+        if(full&&v.kind==='cafe'&&seq.length&&seq[seq.length-1].v.kind==='cafe') continue;
+        if(full&&v.kind==='food'&&!mealDue) continue;
         const mv=move(pos,v); if(mv.min>maxMove) continue;
         const a=openAt(v,t+mv.min,d); if(a==null) continue;
-        const st=stayOf(v,o.pace); if(a+st>o.until) continue;
-        const sc=score(v,o)-mv.min*0.11-(a-t-mv.min)*0.03-(o.taste&&o.taste.style==='walk'&&mv.mode==='taxi'?1.2:0);
+        const st=Math.round(stayOf(v,o.pace)*(full&&['sight','exp','shop'].includes(v.kind)?1.3:1)); if(a+st>o.until) continue;
+        const sc=score(v,o)-mv.min*0.11-(a-t-mv.min)*0.03-(o.taste&&o.taste.style==='walk'&&mv.mode==='taxi'?1.2:0)+(full&&v.night&&a>=1110?5:0)-(full&&v.night&&a<1050?6:0);
         if(sc>-50&&(!best||sc>best.sc)) best={v,mv,arr:a,dep:a+st,sc};
       }
       if(best) break;
     }
-    if(!best) break;
+    if(!best){ if(full&&t<o.until-90){ t+=30; continue; } break; }
+    if(best.v.kind==='food') MEALS.forEach(([s,e],i)=>{ if(best.arr>=s-60&&best.arr<=e) ate[i]=true; });
     seq.push(best); used.add(best.v.id); cnt[best.v.kind]=(cnt[best.v.kind]||0)+1; t=best.dep; pos=best.v;
   }
   return seq;
@@ -884,7 +896,7 @@ const SUGG=[
   {t:'다음 세션 어디예요?',d:'행사장 안내 · 장소 변경 알림',ic:'📍'},
   {t:'나와 맞는 사람 추천해 줘',d:'관심 분야 매칭 · 미팅 요청까지',ic:'🤝'},
   {t:'캘린더 보고 빈 시간에 코스 짜 줘',d:'세션 사이·끝난 뒤 포항 코스',ic:'📅'},
-  {t:'동료 4명이랑 대게 회식 예약해 줘',d:'단체 자리 · 코스와 예약까지',ic:'🦀'}
+  {t:'행사 다음 날 포항 하루 풀코스 짜 줘',d:'아침 바다부터 저녁 야경까지',ic:'🌅'}
 ];
 function welcome(){
   if(ROOM_IN&&!G.id){ joinScreen(); return; }
@@ -902,7 +914,7 @@ function clearWelcome(){ const h=document.getElementById('hello'); if(h) h.remov
 // ---------- 말 이해하기 (규칙 기반 시연) ----------
 function parse(t){
   const u={}, neg=/빼|말고|없이|싫/.test(t);
-  if(/점심/.test(t)) u.when='lunch'; else if(/지금|바로|기차|ktx|3시간|세 시간|폐막/i.test(t)) u.when='now'; else if(/내일|하루 종일|하루|자유 일정/.test(t)) u.when='day'; else if(/저녁|오늘 밤|밤에|야경|세션 끝|행사 끝|일정 끝|끝나고|퇴근|회식/.test(t)) u.when='eve';
+  if(/다음 ?날|풀 ?코스|하루 ?종일|하루 ?코스|종일|온종일/.test(t)) u.when='day'; else if(/점심/.test(t)) u.when='lunch'; else if(/지금|바로|기차|ktx|3시간|세 시간|폐막/i.test(t)) u.when='now'; else if(/내일|하루|자유 일정/.test(t)) u.when='day'; else if(/저녁|오늘 밤|밤에|야경|세션 끝|행사 끝|일정 끝|끝나고|퇴근|회식/.test(t)) u.when='eve';
   if(/포항역|기차|ktx|역에서/i.test(t)) u.start='station'; else if(/영일대|숙소|라한/.test(t)) u.start='lahan'; else if(/행사장|스테이|컨벤션|poex|세션|점심/i.test(t)) u.start='venue'; else if(/죽도/.test(t)) u.start='jukdo';
   const pm=t.match(/(\d+)\s*명|(둘|셋|넷|다섯)이서/); if(/혼자/.test(t)) u.people=1; else if(pm) u.people=pm[1]?Math.min(10,+pm[1]):{둘:2,셋:3,넷:4,다섯:5}[pm[2]];
   if(/고기|갈비|삼겹/.test(t)) u.food='meat'; else if(/대게|해산물|물회|횟집|생선|회 먹|회를|회랑|바다 음식/.test(t)) u.food='seafood';
@@ -1025,7 +1037,7 @@ async function request(t,shown){
 async function flow(){
   S.flowing=true;
   if(!S.when){ await say(S.food==='seafood'&&S.people?`${S.people}분이서 해산물, 좋아요! 언제 시간이 되세요?`:'좋아요! 언제 시간이 되세요?');
-    quick([{label:'📅 캘린더 보고 정하기',fn:()=>{me('캘린더 보고 정할래');calendar();}},{label:'세션 끝나고 18–22시',fn:()=>{me('세션 끝나고 저녁');setWhen('eve');flow();}},{label:'점심시간 12:00–13:30',fn:()=>{me('점심시간');setWhen('lunch');flow();}},{label:'지금부터 3시간',fn:()=>{me('지금부터 3시간');setWhen('now');flow();}},{label:'내일 하루 (자유 일정)',fn:()=>{me('내일 하루');setWhen('day');flow();}}]); return; }
+    quick([{label:'📅 캘린더 보고 정하기',fn:()=>{me('캘린더 보고 정할래');calendar();}},{label:'세션 끝나고 18–22시',fn:()=>{me('세션 끝나고 저녁');setWhen('eve');flow();}},{label:'점심시간 12:00–13:30',fn:()=>{me('점심시간');setWhen('lunch');flow();}},{label:'지금부터 3시간',fn:()=>{me('지금부터 3시간');setWhen('now');flow();}},{label:'🌅 행사 다음 날 하루 풀코스',fn:()=>{me('행사 다음 날 하루 풀코스');setWhen('day');flow();}}]); return; }
   if(!S.start){ await say('어디서 출발하세요?');
     quick(Object.entries(STARTS).map(([k,p])=>({label:p.name,fn:()=>{me(p.name);S.start=k;flow();}}))); return; }
   if(!S.people){ await say('몇 분이서 다니세요? 식당 자리를 잡을 때 필요해요.');
@@ -1036,12 +1048,12 @@ function setWhen(w){
   S.when=w; S.dayTrip=w==='day';
   if(w==='now'){ const n=new Date(); let f=Math.ceil((n.getHours()*60+n.getMinutes())/10)*10;
     if(f>=1260||f<480){ S.from=600; S.until=780; S.dayTrip=true; S.late=true; } else { S.from=f; S.until=Math.min(f+180,1380); S.late=false; } }
-  else if(w==='eve'){ S.from=1080; S.until=1320; } else if(w==='lunch'){ S.from=720; S.until=810; } else { S.from=600; S.until=1080; }
+  else if(w==='eve'){ S.from=1080; S.until=1320; } else if(w==='lunch'){ S.from=720; S.until=810; } else { S.from=570; S.until=1260; }
 }
 function resetAll(){ Object.assign(S,{earlyEnd:false,slot:null,flowing:false,type:null,taste:null,pace:'calm',people:null,when:null,start:null,food:null,dish:null,sea:false,must:null,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],wantBook:false}); status('무엇이든 맡겨 주세요'); welcome(); }
 
 // ---------- 코스 ----------
-const WHEN_LABEL=()=>S.when==='slot'&&S.slot?`${S.slot.dd?'내일':'오늘'} ${hm(S.from)}–${hm(S.until)}`:S.late?'내일 오전':S.dayTrip?'내일 하루':S.when==='eve'?'오늘 저녁':S.when==='lunch'?'오늘 점심':'지금부터';
+const WHEN_LABEL=()=>S.when==='slot'&&S.slot?`${S.slot.dd?'내일':'오늘'} ${hm(S.from)}–${hm(S.until)}`:S.late?'내일 오전':S.dayTrip?'행사 다음 날 하루':S.when==='eve'?'오늘 저녁':S.when==='lunch'?'오늘 점심':'지금부터';
 async function makePlan(){
   S.flowing=false; S.busy=true; quick([]);
   if(S.earlyEnd&&S.until>1260&&S.from<1200) S.until=1260;
@@ -1071,10 +1083,13 @@ function nextQuick(){
   quick(q);
 }
 function stopsHTML(seq,full){
+  let lastPart=''; const partOf=x=>x.v.kind==='food'?(x.arr<900?'🍚 점심':'🍽️ 저녁'):x.arr<720?'☀️ 오전':x.arr<1050?'🌤️ 오후':'🌙 밤';
   return seq.map((x,i)=>{ const v=x.v, m=x.mv, perk=perkOf(v);
+    const pt=S.dayTrip&&seq.length>=5?partOf(x):''; const ph=pt&&pt!==lastPart?`<div class="part">${pt}</div>`:''; lastPart=pt||lastPart;
     const prev=i?ptOf(seq[i-1]):STARTS[S.start];
-    const mv=`<div class="leg">${m.mode==='walk'?`걸어서 ${m.min}분`:`택시 ${m.min}분 · ${won(m.cost)}`}${full&&m.mode==='taxi'&&S.apps.kakaot?` <button class="lk" data-taxi="${i}">🚕 카카오 T 호출</button>`:''}</div>`;
-    return mv+`<div class="stop"><div class="tm">${hm(x.arr)}</div><div class="pin"><i></i></div><div class="bd">
+    const gap=x.arr-((i?seq[i-1].dep:S.from)+m.min);
+    const mv=`<div class="leg">${gap>=40?`<span class="free">☕ 자유 시간 ${gap}분 · 쉬거나 근처 산책</span>`:''}${m.mode==='walk'?`걸어서 ${m.min}분`:`택시 ${m.min}분 · ${won(m.cost)}`}${full&&m.mode==='taxi'&&S.apps.kakaot?` <button class="lk" data-taxi="${i}">🚕 카카오 T 호출</button>`:''}</div>`;
+    return ph+mv+`<div class="stop"><div class="tm">${hm(x.arr)}</div><div class="pin"><i></i></div><div class="bd">
       <b>${esc(vname(v))}</b><div class="m">${esc(vmenu(v)||({sight:'명소',cafe:'카페',bar:'술집',shop:'소품숍',exp:'체험'}[v.kind]||''))} · ${x.dep-x.arr}분</div>
       ${full&&vwhy(v)?`<p>${esc(vwhy(v))}</p>`:''}
       ${perk?`<span class="perk">포캣 패스 · ${esc(perk)}</span>`:''}
@@ -1266,7 +1281,8 @@ function renderIdeas(){
   I.push({ic:'🦀',t:'동료와 대게 회식',d:'단체 자리 있는 대게집 예약까지 한 번에',say:'동료 4명이랑 대게 회식 예약해 줘'});
   I.push({ic:'🍱',t:'점심시간 행사장 근처 맛집',d:'1시간 반 안에 다녀올 수 있는 곳만',say:'점심시간에 행사장 근처 맛집 가고 싶어'});
   I.push({ic:'🚉',t:'폐막 후 기차 타기 전 3시간',d:'포항역까지 시간 맞춰 돌아와요',say:'폐막하고 기차 타기 전 3시간 놀래'});
-  I.push({ic:'🌊',t:'자유 일정 날 호미곶 바다 코스',d:'해 뜨는 곳까지, 쏘카 타고',say:'내일 하루 호미곶 바다 보러 가고 싶어'});
+  I.unshift({ic:'🌅',t:'행사 다음 날 하루 풀코스',d:'09:30 출발 · 점심·저녁·야경까지 21시 마무리',say:'행사 다음 날 포항 하루 풀코스 짜 줘'});
+  I.push({ic:'🌊',t:'다음 날 호미곶 바다 코스',d:'해 뜨는 곳까지, 쏘카 타고',say:'행사 다음 날 하루 호미곶 바다 보러 가고 싶어'});
   const el=document.createElement('section'); el.className='page';
   el.innerHTML=`<h2 class="pg-t">아이디어</h2><p class="pg-s">행사 일정에 맞춰 포캣이 먼저 제안하는 일이에요. 누르면 바로 맡길 수 있어요.</p>
     <div class="ideas">${I.map((x,i)=>`<button data-i="${i}"><span class="ic">${x.ic}</span><span><b>${x.t}</b><small>${x.d}</small></span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}</div>`;
@@ -1521,6 +1537,7 @@ function renderEvent(){
     ...gaps.map((g,i)=>({m:g.from,h:`<div class="ev gap"><time>${hm(g.from)}</time><div><b>빈 시간 · ${hm(g.until)}까지</b><small>${slotKind(g)?slotKind(g)+' ':''}${g.until-g.from}분</small></div><button class="gbtn" data-g="${i}">포캣에게 맡기기</button></div>`}))].sort((a,b)=>a.m-b.m);
   h+=`<div class="blk"><div class="blk-h"><span>오늘 프로그램</span><small class="mute">☆를 누르면 내 일정에 담겨요</small></div>${rows.map(r=>r.h).join('')}</div>`;
   h+=`<div class="blk"><div class="blk-h"><span>👤 내 프로필</span><button class="lnk" id="pedit">${S.prof?'수정':'만들기'}</button></div>${S.prof?`<div class="mep"><span class="pav">${esc(S.prof.name[0])}</span><div><b>${esc(S.prof.name)}</b>${S.prof.org?` · ${esc(S.prof.org)}`:''}<small>${esc(S.prof.tags.join(', '))} · ${GOALS[S.prof.goal]}</small></div><span class="st ${S.prof.public?'s-완료':''}">${S.prof.public?'공개 중':'비공개'}</span></div>`:'<p class="mute">프로필을 만들면 관심 분야가 맞는 참가자를 추천받을 수 있어요.</p>'}</div>`;
+  h+=`<div class="blk nday"><div class="blk-h"><span>🌅 행사 다음 날</span></div><p>행사가 끝났다고 바로 돌아가긴 아쉽잖아요. 09:30부터 21:00까지, 바다·시장·야경을 하루에 담아 드릴게요.</p><button class="pri sm" id="nday">하루 풀코스 짜기</button></div>`;
   h+=`<div class="blk"><div class="blk-h"><span>🤝 만날 사람</span></div>${S.meets.map((m,i)=>`<div class="bk"><b>${esc(m.name)} · ${esc(m.role)}</b><span class="st s-완료">${m.dd?'내일 ':''}${hm(m.s)}</span>${S.apps.gcal||S.apps.mail?`<div class="lks">${S.apps.gcal?`<button class="lk" data-mg="${i}">📅 캘린더</button>`:''}${S.apps.mail?`<button class="lk" data-mm="${i}">✉️ 메일</button>`:''}</div>`:''}</div>`).join('')||'<p class="mute">관심 분야가 맞는 참가자를 찾아 미팅까지 잡아 드려요.</p>'}
     <button class="pri sm" id="mtc">나와 맞는 사람 추천받기</button></div>`;
   h+=`<div class="blk"><div class="blk-h"><span>🔌 연결된 앱</span><button class="lnk" id="apps">관리</button></div><div class="appr">${APPS.map(a=>`<span class="${S.apps[a.id]?'on':''}" title="${a.name}">${a.ic}<small>${a.id==='map'&&S.apps.map?(S.apps.map==='naver'?'네이버':'카카오맵'):a.name.replace('Google ','')}</small></span>`).join('')}</div></div>`;
@@ -1532,6 +1549,7 @@ function renderEvent(){
     const top=el.scrollTop; go('event'); const pg=viewEl.querySelector('.page'); if(pg) pg.scrollTop=top; });
   el.querySelectorAll('.gbtn').forEach(b=>b.onclick=()=>{ if(S.busy) return; const g=gaps[+b.dataset.g]; go('chat'); me(`${slotLabel(g)}에 맞춰 짜 줘`); useSlot(g); });
   el.querySelector('#apps').onclick=()=>appsSheet();
+  el.querySelector('#nday').onclick=()=>{ if(S.busy) return; go('chat'); request('행사 다음 날 포항 하루 풀코스 짜 줘'); };
   el.querySelectorAll('[data-mg]').forEach(b=>b.onclick=()=>meetGcal(S.meets[+b.dataset.mg])); el.querySelectorAll('[data-mm]').forEach(b=>b.onclick=()=>meetMail(S.meets[+b.dataset.mm]));
   el.querySelector('#pedit').onclick=()=>{ if(!S.busy) onboarding(true); };
   el.querySelector('#ntc').onclick=()=>{ if(S.busy) return; noticeDemo(); };
