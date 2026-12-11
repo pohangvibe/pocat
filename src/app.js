@@ -162,10 +162,11 @@ function shell(){
     <main class="view" id="view"></main>
     <nav class="tabs" id="tabs">
       <button data-t="chat" class="on"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/></svg>대화</button>
+      <button data-t="event"><svg viewBox="0 0 24 24"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg>행사</button>
       <button data-t="trip"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>내 여행<b class="dot" id="tdot"></b></button>
       <button data-t="ideas"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>아이디어</button>
     </nav><div class="sheet-wrap" id="sheet"></div><div class="toast" id="toast" role="status"></div>
-    <div class="splash" id="splash">${avatar('xl')}<b>포캣</b><span>주머니 속 여행 비서</span></div>`;
+    <div class="splash" id="splash">${avatar('xl')}<b>포캣</b><span>MICE 참가자 비서</span></div>`;
   const clk=()=>{ const d=new Date(); document.getElementById('clk').textContent=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }; clk(); setInterval(clk,20000);
   setTimeout(()=>{ const sp=document.getElementById('splash'); sp.classList.add('out'); setTimeout(()=>sp.remove(),450); }, /nosplash/.test(location.search)?0:1100);
   document.getElementById('hnew').onclick=()=>{ if(S.busy) return; logEl.innerHTML=''; resetAll(); S.log=[]; go('chat'); };
@@ -180,11 +181,13 @@ function shell(){
   logEl=chatEl.querySelector('#log'); quickEl=chatEl.querySelector('#quick');
   const ti=chatEl.querySelector('#txt'), sb=chatEl.querySelector('#frm button'); const sync=()=>sb.classList.toggle('on',!!ti.value.trim()); ti.oninput=sync;
   chatEl.querySelector('#frm').onsubmit=e=>{ setTimeout(sync);  e.preventDefault(); const i=chatEl.querySelector('#txt'); const v=i.value.trim(); if(!v||S.busy) return; i.value=''; if(G.open&&!/포캣|@/.test(v)){ me(v); return; } request(v); };
+  S.prof=loadProfile(); if(S.prof) G.name=S.prof.name;
   welcome(); go('chat');
+  if(!S.prof&&!/[?&]room=/.test(location.search)) setTimeout(()=>onboarding(),/nosplash/.test(location.search)?0:1150);
 }
 function go(t){
   S.tab=t; document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  app.dataset.tab=t; viewEl.innerHTML=''; if(t==='chat'){ viewEl.appendChild(chatEl); scroll(); } else if(t==='trip') renderTrip(); else renderIdeas();
+  app.dataset.tab=t; viewEl.innerHTML=''; if(t==='chat'){ viewEl.appendChild(chatEl); scroll(); } else if(t==='trip') renderTrip(); else if(t==='event') renderEvent(); else renderIdeas();
   if(t==='trip') document.getElementById('tdot').classList.remove('on');
   const pg=viewEl.querySelector('.page'); if(pg){ const ttl=pg.querySelector('.pg-t'); const bar=document.createElement('div'); bar.className='nbar'; bar.textContent=ttl?ttl.textContent:''; viewEl.prepend(bar);
     pg.onscroll=()=>bar.classList.toggle('on',pg.scrollTop>36); }
@@ -206,16 +209,16 @@ function card(html){ clearWelcome(); return row(html,'cat wide'); }
 function quick(list){ quickEl.innerHTML=''; for(const c of list){ const b=document.createElement('button'); b.className='qk'; b.textContent=c.label; b.onclick=()=>{ if(S.busy) return; c.fn?c.fn():request(c.say||c.label); }; quickEl.appendChild(b); } }
 
 const SUGG=[
-  {t:'캘린더 보고 빈 시간에 코스 짜 줘',d:'행사 일정 사이 빈 시간을 찾아 드려요',ic:'📅'},
-  {t:'오늘 세션 끝나고 저녁 코스 짜 줘',d:'행사장 출발 · 18–22시',ic:'🌙'},
-  {t:'동료 4명이랑 대게 회식 예약해 줘',d:'단체 자리 · 코스와 예약까지',ic:'🦀'},
-  {t:'점심시간에 행사장 근처 맛집 가고 싶어',d:'12:00–13:30 · 가까운 곳만',ic:'🍱'}
+  {t:'다음 세션 어디예요?',d:'행사장 안내 · 장소 변경 알림',ic:'📍'},
+  {t:'나와 맞는 사람 추천해 줘',d:'관심 분야 매칭 · 미팅 요청까지',ic:'🤝'},
+  {t:'캘린더 보고 빈 시간에 코스 짜 줘',d:'세션 사이·끝난 뒤 포항 코스',ic:'📅'},
+  {t:'동료 4명이랑 대게 회식 예약해 줘',d:'단체 자리 · 코스와 예약까지',ic:'🦀'}
 ];
 function welcome(){
   if(ROOM_IN&&!G.id){ joinScreen(); return; }
   logEl.innerHTML=`<div class="hello" id="hello">${avatar('xl')}
-    <span class="evt">🎫 ${EVENT.name} 참가자용</span>
-    <h2>안녕하세요, 포캣이에요</h2><p>행사 사이 남는 시간만 알려 주세요.<br>코스부터 식당·택시 예약까지 맡아 드릴게요.</p>
+    <span class="evt">🎫 ${EVENT.name} 참가자 비서</span>
+    <h2>${S.prof?`안녕하세요, ${esc(S.prof.name)}님`:'안녕하세요, 포캣이에요'}</h2><p>세션과 미팅부터 행사가 끝난 뒤 포항까지,<br>행사 안팎의 시간을 맡아 드릴게요.</p>
     <div class="sugg">${SUGG.map((s,i)=>`<button data-i="${i}"><span class="ic">${s.ic}</span><span><b>${s.t}</b><small>${s.d}</small></span></button>`).join('')}</div>
     <button class="quiz-link" id="qz">먼저 내 여행 취향부터 알아볼래요 →</button></div>`;
   logEl.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>request(SUGG[+b.dataset.i].t));
@@ -245,6 +248,8 @@ function parse(t){
   if(/숙소.*(잡|예약)|호텔.*(잡|예약)|묵을/.test(t)) u.hotel=true;
   if(/취향|진단|성향 테스트|여행 테스트/.test(t)) u.quiz=true;
   if(/캘린더|달력|내 일정|일정 보고|빈 시간/.test(t)) u.calendar=true;
+  if(/만날 (사람|분)|매칭|네트워킹|미팅|투자자|바이어|명함|팀원|맞는 사람/.test(t)) u.match=true;
+  else if(/세션|발표|다음 일정|부스|몇 층|어디서 해|등록|프로그램|행사 일정|공지|기조/.test(t)) u.event=true;
   if(/친구.*(초대|같이|부르)|같이 정하|그룹/.test(t)) u.invite=true;
   if(/배고|뭐 먹|뭘 먹|맛집|먹을 (데|곳)|놀 (데|곳)|갈 (데|곳)|어디 갈|어디 가|볼 거|구경|심심|코스|일정|여행 (짜|계획)/.test(t)) u.plan=true;
   if(/처음|리셋|다시 시작/.test(t)) u.reset=true;
@@ -265,7 +270,7 @@ async function askAI(t){
 function fromAI(a){
   const u={ai:true,intent:a.intent,reply:a.reply};
   const yn=v=>v==='yes'?true:v==='no'?false:undefined;
-  if(a.intent==='reset') u.reset=true; if(a.intent==='thanks') u.thanks=true; if(a.intent==='quiz') u.quiz=true; if(a.intent==='hotel') u.hotel=true; if(a.intent==='book') u.book=true; if(a.intent==='plan') u.plan=true; if(a.intent==='calendar') u.calendar=true; if(a.intent==='invite') u.invite=true;
+  if(a.intent==='reset') u.reset=true; if(a.intent==='thanks') u.thanks=true; if(a.intent==='quiz') u.quiz=true; if(a.intent==='hotel') u.hotel=true; if(a.intent==='book') u.book=true; if(a.intent==='plan') u.plan=true; if(a.intent==='calendar') u.calendar=true; if(a.intent==='invite') u.invite=true; if(a.intent==='match') u.match=true; if(a.intent==='event') u.event=true;
   if(a.when) u.when=a.when; if(a.start&&STARTS[a.start]) u.start=a.start; if(a.people>0) u.people=Math.min(10,a.people);
   if(a.food) u.food=a.food; if(a.dish) u.dish=String(a.dish).slice(0,10);
   const rn=yn(a.rain); if(rn!==undefined) u.rain=rn; const br=yn(a.bar); if(br!==undefined) u.bar=br; const cf=yn(a.cafe); if(cf!==undefined) u.cafe=cf;
@@ -285,8 +290,7 @@ async function understand(t){
 const ASK=(...l)=>l.map(x=>({label:x}));
 const FAQ=[
   {pre:1,re:/^(안녕|하이|hi|hello|ㅎㅇ|반가)/i, a:()=>`안녕하세요, 포캣이에요. ${EVENT.name} 일정 사이 남는 시간만 알려 주시면 코스부터 예약까지 맡아 드릴게요.`, q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','점심시간에 행사장 근처 맛집 가고 싶어')},
-  {pre:1,re:/너 (누구|뭐야)|넌 누구|뭘 할 수|뭐 할 수|할 수 있는|기능|어떻게 써|사용법/, a:()=>'저는 행사 참가자를 위한 포항 여행 비서 포캣이에요.<br>· 세션 끝난 저녁, 점심시간, 기차 타기 전처럼 남는 시간에 맞춰 코스 짜기<br>· 식당·택시·쏘카·숙소 예약 (하나씩 승인받고 진행해요)<br>· 비 오면 실내로, 다른 식당으로 같은 변경<br>무엇부터 맡겨 보시겠어요?', q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','동료 4명이랑 대게 회식 예약해 줘')},
-  {re:/세션|발표|행사 (일정|시간)|부스|등록|명찰|주최/, a:()=>'행사 일정과 등록은 주최 측 안내를 확인해 주세요. 대신 세션이 끝나는 시간만 알려 주시면 그 뒤로 딱 맞는 코스를 짜 드릴게요.', q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','점심시간에 행사장 근처 맛집 가고 싶어')},
+  {pre:1,re:/너 (누구|뭐야)|넌 누구|뭘 할 수|뭐 할 수|할 수 있는|기능|어떻게 써|사용법/, a:()=>'저는 MICE 행사 참가자 비서 포캣이에요.<br>· 다음 세션·장소 안내와 변경 알림<br>· 관심 분야가 맞는 참가자 추천과 미팅 요청<br>· 세션 사이·끝난 뒤 빈 시간에 맞춘 포항 코스<br>· 식당·택시·쏘카·숙소 예약 (하나씩 승인받고 진행해요)<br>· 비 오면 실내로, 다른 식당으로 같은 변경<br>무엇부터 맡겨 보시겠어요?', q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','동료 4명이랑 대게 회식 예약해 줘')},
   {re:/회식|단체|동료|팀원|일행|거래처|손님 (모시|접대)/, a:()=>'동료분들과 함께라면 인원만 알려 주세요. 단체 자리가 있는 식당 위주로 코스를 짜고 예약까지 맡아 드릴게요.', q:ASK('동료 4명이랑 대게 회식 예약해 줘','6명이서 고기 회식 예약해 줘')},
   {re:/영수증|법인카드|정산|출장비/, a:()=>'결제는 가게에서 직접 하시니까, 영수증도 그 자리에서 받으시면 돼요. 정산에 필요한 사항은 소속 기관 규정을 확인해 주세요.'},
   {re:/날씨|기온|춥|더워|덥|바람/, a:()=>'실시간 날씨는 아직 볼 수 없어서, 기상청 앱으로 한 번 확인해 주세요. 포항은 바닷바람이 세서 저녁엔 겉옷을 챙기시는 게 좋아요. 비 소식이 있으면 실내 코스로 바꿔 드릴게요.', q:ASK('비 오면 실내로 바꿔 줘','오늘 세션 끝나고 저녁 코스 짜 줘')},
@@ -312,6 +316,8 @@ async function request(t,shown){
   if(u.quiz){ quiz(); return; }
   if(u.calendar){ calendar(); return; }
   if(u.invite){ invite(); return; }
+  if(u.match){ match(); return; }
+  if(u.event){ await eventAnswer(t); return; }
   if(u.hotel){ hotel(); return; }
   const had=S.seq.length>0, ch=[];
   if(u.when&&u.when!==S.when){ setWhen(u.when); if(had) ch.push({eve:'오늘 저녁으로',day:'내일 하루로',lunch:'점심시간으로',now:'지금부터 3시간으로'}[u.when]); }
@@ -436,7 +442,7 @@ async function approvals(list){
   const it=(list||bookItems()).filter(x=>!S.books.find(b=>b.key===x.key));
   if(!it.length){ await say(S.books.length?'맡기신 예약은 모두 처리했어요!':'이 코스는 예약할 곳이 없어요. 바로 출발하시면 돼요!'); nextQuick(); return; }
   S.busy=true; quick([]);
-  await say(`예약 ${it.length}건, 하나씩 확인받을게요. <b>승인하시기 전에는 아무것도 하지 않아요.</b>`);
+  await say(`맡기실 일 ${it.length}건, 하나씩 확인받을게요. <b>승인하시기 전에는 아무것도 하지 않아요.</b>`);
   for(const x of it){
     const ok=await approve(x);
     if(!ok){ S.books.push({key:x.key,title:x.title,state:'거부'}); addLog(`${x.title} — 거부했어요`); continue; }
@@ -444,7 +450,7 @@ async function approvals(list){
   }
   S.busy=false; status('무엇이든 맡겨 주세요');
   const done=S.books.filter(b=>b.state==='완료').length;
-  if(done) await say(`모두 끝났어요! 예약 <b>${done}건</b>을 완료했어요. 내 여행 탭에서 언제든 다시 보실 수 있어요.`);
+  if(done) await say(`모두 끝났어요! <b>${done}건</b>을 처리했어요. ${it.some(x=>x.k==='meet')?'미팅은 행사 탭':'예약은 내 여행 탭'}에서 언제든 다시 보실 수 있어요.`);
   document.getElementById('tdot').classList.add('on'); nextQuick();
 }
 function approve(x){
@@ -471,6 +477,7 @@ async function work(x){
     steps=[['포캣','안녕하세요, AI 비서 포캣입니다. 예약 문의드려요.'],['가게','네, 말씀하세요.'],['포캣',`오늘 ${t}에 ${n}명 가능할까요?`],['가게','네, 가능합니다. 성함 남겨 주세요.'],['포캣','예약자 이름은 문자로 보내 드릴게요. 감사합니다!']]; }
   else if(x.k==='taxi'){ label='관광택시 배차 요청하는 중'; steps=[[null,'근처 관광택시 찾는 중…'],[null,'기사님 2분 거리에서 확인했어요'],[null,`${t} 출발로 배차 요청 보냄`]]; }
   else if(x.k==='socar'){ label='쏘카 차량 찾는 중'; steps=[[null,'가까운 쏘카존 찾는 중…'],[null,'차량 상태와 대여 시간 확인'],[null,'대여 예약 요청 보냄']]; }
+  else if(x.k==='meet'){ label=`${x.name}님께 미팅 요청 보내는 중`; steps=[[null,'내 관심 분야와 미팅 목적을 정리해 보냄'],[null,`${x.name}님이 요청을 확인했어요`],[null,`${x.dd?'내일 ':''}${t} 미팅을 수락했어요 (시연)`]]; }
   else { label=`${x.name} 빈방 확인하는 중`; steps=[[null,'오늘 밤 빈방 확인 중…'],[null,'체크인 시간 확인'],[null,'1박 예약 요청 보냄']]; }
   h.textContent=label; status(label,true);
   for(const [who,text] of steps){ await sleep(750+Math.random()*450); line(who,text); }
@@ -478,8 +485,9 @@ async function work(x){
   const cd=code(); c.querySelector('.task').classList.add('fin');
   c.querySelector('.task-h').innerHTML=`<span class="ok">✓</span><b>${esc(x.title.split(' · ')[1]||x.title)} 완료</b><span class="cd">${cd}</span>`;
   S.books.push({key:x.key,title:x.title,state:'완료',code:cd,when:x.k==='hotel'?'오늘 밤':t});
+  if(x.k==='meet') S.meets.push({id:x.p.id,name:x.name,role:x.p.role,dd:x.dd||0,s:x.time,e:x.time+20});
   addLog(`${x.title} — 완료 (${cd})`); gsend({t:'sys',text:`${G.name}님이 ${x.title} 예약을 마쳤어요 (${cd})`});
-  toast(`${x.title.split(' · ')[1]||x.title} 예약 완료`, `${x.k==='hotel'?'오늘 밤':t}${x.k==='food'||x.k==='exp'?` · ${n}명`:''} · ${cd}`);
+  if(x.k==='meet') toast(`${x.name}님과 미팅 확정`,`${x.dd?'내일 ':''}${t} · 2층 네트워킹 라운지 · ${cd}`); else toast(`${x.title.split(' · ')[1]||x.title} 예약 완료`, `${x.k==='hotel'?'오늘 밤':t}${x.k==='food'||x.k==='exp'?` · ${n}명`:''} · ${cd}`);
 }
 let toastT; function toast(title,sub){ const el=document.getElementById('toast'); el.innerHTML=`${avatar('sm')}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span><time>지금</time>`;
   el.classList.add('on'); if(navigator.vibrate&&navigator.userActivation&&navigator.userActivation.hasBeenActive) try{navigator.vibrate(12);}catch(e){} clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),2800); el.onclick=()=>{ el.classList.remove('on'); go('trip'); }; }
@@ -566,6 +574,8 @@ function renderIdeas(){
   if(!S.type) I.push({ic:'🧭',t:'내 여행 취향 알아보기',d:'질문 5개면 코스가 훨씬 잘 맞아요',fn:()=>{ go('chat'); me('내 여행 취향부터 알아볼래'); quiz(); }});
   if(S.seq.length&&bookItems().some(x=>!S.books.find(b=>b.key===x.key))) I.push({ic:'📝',t:'승인을 기다리는 예약이 있어요',d:'식당·택시 예약을 하나씩 확인하고 맡겨 주세요',say:'예약 진행해 줘'});
   if(S.seq.length&&!G.open) I.push({ic:'👥',t:'친구와 같이 정하기',d:'링크를 보내면 일정을 같이 보고 대화할 수 있어요',fn:()=>{ go('chat'); me('친구와 같이 정할래'); invite(); }});
+  I.unshift({ic:'🤝',t:'나와 맞는 사람 추천받기',d:'관심 분야가 맞는 참가자와 빈 시간에 미팅',fn:()=>{ go('chat'); me('나와 맞는 사람 추천해 줘'); match(); }});
+  I.unshift({ic:'📍',t:'다음 세션 장소 안내',d:'지금 위치에서 걸어서 몇 분인지까지',fn:()=>{ go('chat'); request('다음 세션 어디예요?'); }});
   I.unshift({ic:'📅',t:'캘린더 보고 빈 시간 찾기',d:'행사 일정 사이 빈 시간에 맞춰 코스를 짜요',fn:()=>{ go('chat'); me('캘린더 보고 정할래'); calendar(); }});
   if(S.seq.length&&!S.rain) I.push({ic:'☔',t:'비가 오면 실내 코스로 바꿔 둘까요?',d:'지금 일정에서 바깥 장소만 실내로 바꿔요',say:'비 오면 실내로 바꿔 줘'});
   if(S.seq.length&&!S.books.find(b=>b.key.startsWith('hotel'))) I.push({ic:'🏨',t:'오늘 밤 숙소도 잡아 둘까요?',d:'코스 끝나는 곳 가까운 숙소로',say:'숙소도 잡아 줘'});
@@ -602,7 +612,7 @@ async function googleEvents(){
 }
 function demoEvents(){
   const at=(dd,h,m)=>{ const x=new Date(); x.setDate(x.getDate()+dd); x.setHours(h,m,0,0); return x; };
-  const day=dd=>[{title:'오전 세션 · 기조 발표',loc:EVENT.venue,s:at(dd,10,0),e:at(dd,12,0)},{title:'오후 세션 · 팀 멘토링',loc:EVENT.venue,s:at(dd,13,30),e:at(dd,17,30)}];
+  const day=dd=>myAgenda(dd).map(x=>({title:x.t,loc:EVENT.venue+' '+x.room.name,s:at(dd,Math.floor(x.s/60),x.s%60),e:at(dd,Math.floor(x.e/60),x.e%60)}));
   return [...day(0),...day(1)];
 }
 // 하루 08:00~22:00 중 일정 사이 빈 시간(60분 이상) 찾기. 일정이 끝나면 10분 뒤부터
@@ -749,6 +759,158 @@ function joinScreen(){
   quick([]);
 }
 
+// ============================================================
+// MICE 행사 컨시어지 — 행사 안의 시간 (세션·장소·공지·부스) + 만날 사람 매칭
+// 시연용 예시 데이터: 실제 행사에서는 주최 측 세션표·부스·참가자 데이터(동의한 사람만)와 연동한다.
+// ============================================================
+const ROOMS={lobby:{name:'1층 로비',f:1},grand:{name:'2층 그랜드홀',f:2},lounge:{name:'2층 네트워킹 라운지',f:2},semA:{name:'3층 세미나실 A',f:3},semB:{name:'3층 세미나실 B',f:3},semC:{name:'3층 세미나실 C',f:3}};
+const PROGRAM=[
+  {id:'reg',s:570,e:600,t:'등록 · 명찰 받기',r:'lobby'},
+  {id:'key',s:600,e:660,t:'기조 발표 · 포항 MICE 산업의 내일',r:'grand'},
+  {id:'sA',s:670,e:720,t:'세션 A · AI로 바꾸는 관광 서비스',r:'semA',par:'s1'},
+  {id:'sB',s:670,e:720,t:'세션 B · 지역 상권과 MICE의 상생',r:'semB',par:'s1'},
+  {id:'team',s:810,e:930,t:'팀 빌딩 · 멘토링',r:'grand'},
+  {id:'office',s:940,e:990,t:'투자자 오피스아워 (자유 참석)',r:'lounge'},
+  {id:'mid',s:990,e:1050,t:'중간 발표',r:'grand'}
+];
+const BOOTHS=[{id:'A1',t:'로컬 여행 플랫폼',r:'lobby'},{id:'A2',t:'해양 레저 예약 서비스',r:'lobby'},{id:'A3',t:'지역 푸드 브랜드',r:'lobby'},
+  {id:'B1',t:'투자사 상담 라운지',r:'lounge'},{id:'B2',t:'대학 창업지원단',r:'lounge'},{id:'B3',t:'관광 데이터 기업',r:'lounge'}];
+const INTERESTS=['관광·여행','푸드','AI·데이터','해양·레저','지역 상생','투자'];
+const GOALS={invest:'투자 유치',partner:'협업 파트너',team:'팀원 찾기',learn:'정보 교류'};
+const PEOPLE=[
+  {id:'p1',n:'서하늘',role:'로컬 여행 플랫폼 대표',tags:['관광·여행','AI·데이터'],offers:['partner','learn'],free:[[720,810],[930,990],[1050,1080]]},
+  {id:'p2',n:'윤바다',role:'해양 레저 스타트업 CTO',tags:['해양·레저','관광·여행'],offers:['partner','team'],free:[[720,780],[940,990]]},
+  {id:'p3',n:'한지민',role:'시드 투자사 심사역',tags:['투자','지역 상생','관광·여행'],offers:['invest'],free:[[940,990],[1050,1090]]},
+  {id:'p4',n:'강도윤',role:'대학 창업지원단 매니저',tags:['지역 상생','투자'],offers:['learn','invest'],free:[[730,800],[930,960]]},
+  {id:'p5',n:'최유나',role:'F&B 브랜드 기획자',tags:['푸드','지역 상생'],offers:['partner'],free:[[720,800],[1050,1100]]},
+  {id:'p6',n:'정태오',role:'관광 데이터 연구원',tags:['AI·데이터','관광·여행'],offers:['learn','team'],free:[[740,810],[940,990]]},
+  {id:'p7',n:'임소라',role:'UX 디자이너 · 팀 합류 희망',tags:['AI·데이터','푸드'],offers:['team'],free:[[720,810],[930,990]]},
+  {id:'p8',n:'오지훈',role:'호텔 마케팅 매니저',tags:['관광·여행','지역 상생'],offers:['partner','learn'],free:[[750,810],[1050,1080]]}
+];
+S.agenda=new Set(['reg','key','sA','team','mid']); S.roomOv={}; S.notices=[]; S.meets=[]; S.prof=null;
+const roomOf=x=>ROOMS[S.roomOv[x.id]||x.r];
+// 내 일정: 고른 세션 + 잡힌 미팅 (dd: 0 오늘, 1 내일)
+function myAgenda(dd=0){ return [...PROGRAM.filter(x=>S.agenda.has(x.id)).map(x=>({...x,room:roomOf(x)})),
+  ...S.meets.filter(m=>m.dd===dd).map(m=>({id:'m-'+m.id,s:m.s,e:m.e,t:`🤝 미팅 · ${m.name}`,r:'lounge',room:ROOMS.lounge,meet:1}))].sort((a,b)=>a.s-b.s); }
+const walkMin=(a,b)=>!a||!b?3:a===b?1:a.f===b.f?2:4;
+function nowNext(){ const now=minOf(new Date()), ag=myAgenda(0); return {now,cur:ag.find(x=>x.s<=now&&now<x.e),nxt:ag.find(x=>x.s>now),ag}; }
+function nextText(){ const {cur,nxt}=nowNext();
+  if(!cur&&!nxt) return `오늘 행사 일정은 모두 끝났어요. 내일은 <b>09:30 등록</b>(1층 로비)부터 시작해요.`;
+  let t=cur?`지금은 <b>${esc(cur.t)}</b> 시간이에요 (${cur.room.name}, ${hm(cur.e)}까지).`:'';
+  if(nxt) t+=`${t?' ':''}다음은 <b>${hm(nxt.s)} ${esc(nxt.t)}</b>, ${nxt.room.name}에서 해요.${cur?` ${cur.room.name}에서 걸어서 ${walkMin(cur.room,nxt.room)}분이에요.`:''}`;
+  else t+=' 오늘 남은 세션은 없어요. 끝나고 포항 코스를 짜 드릴까요?';
+  return t; }
+async function eventAnswer(t){
+  if(/부스/.test(t)) await say('오늘 부스는 이렇게 있어요.<br>'+BOOTHS.map(b=>`· ${b.id} ${esc(b.t)} — ${ROOMS[b.r].name}`).join('<br>'));
+  else if(/공지|변경|바뀌/.test(t)) await say(S.notices.length?S.notices.map(n=>`· ${n.t} ${esc(n.text)}`).join('<br>'):'지금까지 바뀐 공지는 없어요. 장소나 시간이 바뀌면 바로 알려 드릴게요.');
+  else await say(nextText());
+  quick([{label:'행사 탭 열기',fn:()=>go('event')},{label:'만날 사람 추천해 줘'},{label:'📅 빈 시간에 뭐 하지?',fn:()=>{me('빈 시간에 뭐 하지?');calendar();}}]);
+}
+// 공지 변경 시연: 내가 고른 세션의 장소가 바뀌면 바로 알림
+async function noticeDemo(){
+  const x=PROGRAM.find(p=>p.par==='s1'&&S.agenda.has(p.id))||PROGRAM.find(p=>p.id==='key');
+  const old=roomOf(x).name; S.roomOv[x.id]='semC';
+  const text=`${x.t} 장소가 ${old} → 3층 세미나실 C로 바뀌었어요`;
+  S.notices.unshift({t:nowHM(),text}); addLog(`공지 알림: ${text}`);
+  toast('📢 세션 장소가 바뀌었어요',`${x.t.split(' · ')[0]} · ${old.replace(/^\d층 /,'')} → 세미나실 C`);
+  await say(`📢 방금 공지가 바뀌었어요. <b>${esc(x.t)}</b> 장소가 <b>3층 세미나실 C</b>로 바뀌었어요. 내 일정에도 반영해 뒀어요.`);
+  if(S.tab==='event') go('event');
+}
+function renderEvent(){
+  const el=document.createElement('section'); el.className='page';
+  const {cur,nxt}=nowNext(); const gaps=freeSlots(demoEvents()).filter(x=>x.dd===0);
+  let h=`<h2 class="pg-t">행사</h2><p class="pg-s">${esc(EVENT.name)} · ${esc(EVENT.venue)} <span class="demo">시연용 일정</span></p>`;
+  h+=`<div class="blk nowc"><div class="blk-h"><span>${cur?'지금':'다음 일정'}</span></div><p>${nextText()}</p></div>`;
+  h+=`<div class="blk"><div class="blk-h"><span>📢 공지</span></div>${S.notices.map(n=>`<div class="lg"><time>${n.t}</time>${esc(n.text)}</div>`).join('')||'<p class="mute">새 공지가 없어요.</p>'}
+    <button class="pri sm" id="ntc">변경 알림 받아 보기 (시연)</button></div>`;
+  const rows=[...PROGRAM.map(x=>({m:x.s,h:`<div class="ev${S.agenda.has(x.id)?' on':''}"><time>${hm(x.s)}<small>${hm(x.e)}</small></time><div><b>${esc(x.t)}</b><small>${roomOf(x).name}${S.roomOv[x.id]?' · 변경됨':''}</small></div>
+      ${x.id==='reg'?'':`<button class="star" data-id="${x.id}" aria-pressed="${S.agenda.has(x.id)}" aria-label="내 일정에 ${S.agenda.has(x.id)?'담김':'담기'}">${S.agenda.has(x.id)?'★':'☆'}</button>`}</div>`})),
+    ...S.meets.filter(m=>m.dd===0).map(m=>({m:m.s,h:`<div class="ev on meet"><time>${hm(m.s)}<small>${hm(m.e)}</small></time><div><b>🤝 ${esc(m.name)}님과 미팅</b><small>2층 네트워킹 라운지 · ${esc(m.role)}</small></div></div>`})),
+    ...gaps.map((g,i)=>({m:g.from,h:`<div class="ev gap"><time>${hm(g.from)}</time><div><b>빈 시간 · ${hm(g.until)}까지</b><small>${slotKind(g)?slotKind(g)+' ':''}${g.until-g.from}분</small></div><button class="gbtn" data-g="${i}">포캣에게 맡기기</button></div>`}))].sort((a,b)=>a.m-b.m);
+  h+=`<div class="blk"><div class="blk-h"><span>오늘 프로그램</span><small class="mute">☆를 누르면 내 일정에 담겨요</small></div>${rows.map(r=>r.h).join('')}</div>`;
+  h+=`<div class="blk"><div class="blk-h"><span>👤 내 프로필</span><button class="lnk" id="pedit">${S.prof?'수정':'만들기'}</button></div>${S.prof?`<div class="mep"><span class="pav">${esc(S.prof.name[0])}</span><div><b>${esc(S.prof.name)}</b>${S.prof.org?` · ${esc(S.prof.org)}`:''}<small>${esc(S.prof.tags.join(', '))} · ${GOALS[S.prof.goal]}</small></div><span class="st ${S.prof.public?'s-완료':''}">${S.prof.public?'공개 중':'비공개'}</span></div>`:'<p class="mute">프로필을 만들면 관심 분야가 맞는 참가자를 추천받을 수 있어요.</p>'}</div>`;
+  h+=`<div class="blk"><div class="blk-h"><span>🤝 만날 사람</span></div>${S.meets.map(m=>`<div class="bk"><b>${esc(m.name)} · ${esc(m.role)}</b><span class="st s-완료">${m.dd?'내일 ':''}${hm(m.s)}</span></div>`).join('')||'<p class="mute">관심 분야가 맞는 참가자를 찾아 미팅까지 잡아 드려요.</p>'}
+    <button class="pri sm" id="mtc">나와 맞는 사람 추천받기</button></div>`;
+  h+=`<div class="blk"><div class="blk-h"><span>부스</span></div>${BOOTHS.map(b=>`<div class="lg"><time>${b.id}</time>${esc(b.t)} · <span class="mute">${ROOMS[b.r].name}</span></div>`).join('')}</div>`;
+  h+='<p class="fine">시연을 위한 예시 일정·부스·참가자예요. 실제 행사에서는 주최 측 데이터와 연동해요.</p>';
+  el.innerHTML=h; viewEl.appendChild(el);
+  el.querySelectorAll('.star').forEach(b=>b.onclick=()=>{ const id=b.dataset.id, x=PROGRAM.find(p=>p.id===id);
+    if(S.agenda.has(id)) S.agenda.delete(id); else { if(x.par) PROGRAM.filter(p=>p.par===x.par).forEach(p=>S.agenda.delete(p.id)); S.agenda.add(id); }
+    const top=el.scrollTop; go('event'); const pg=viewEl.querySelector('.page'); if(pg) pg.scrollTop=top; });
+  el.querySelectorAll('.gbtn').forEach(b=>b.onclick=()=>{ if(S.busy) return; const g=gaps[+b.dataset.g]; go('chat'); me(`${slotLabel(g)}에 맞춰 짜 줘`); useSlot(g); });
+  el.querySelector('#pedit').onclick=()=>{ if(!S.busy) onboarding(true); };
+  el.querySelector('#ntc').onclick=()=>{ if(S.busy) return; noticeDemo(); };
+  el.querySelector('#mtc').onclick=()=>{ if(S.busy) return; go('chat'); me('나와 맞는 사람 추천해 줘'); match(); };
+}
+// ---------- 처음 시작: 내 프로필 (이름·소속·관심 분야·목적·공개 동의) ----------
+// 시연 버전에서는 이 기기(localStorage)에만 저장한다. 실제 서비스에서는 주최 측 등록 정보와 연동하고, 공개에 동의한 사람만 매칭 후보가 된다.
+const PROFILE_KEY='pocatProfile';
+function loadProfile(){ try{ const p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'null'); if(p&&p.name&&Array.isArray(p.tags)&&GOALS[p.goal]) return p; }catch(e){} return null; }
+function saveProfile(p){ S.prof=p; G.name=p.name; try{ localStorage.setItem(PROFILE_KEY,JSON.stringify(p)); localStorage.setItem('pocatName',p.name); }catch(e){} }
+function onboarding(edit){ return new Promise(done=>{
+  const el=document.createElement('div'); el.className='onb'; app.appendChild(el);
+  const d=S.prof?{...S.prof,tags:[...S.prof.tags]}:{name:G.name||'',org:'',tags:[],goal:'',public:false};
+  let step=edit?1:0;
+  const nav=(next,back,skip)=>`<div class="onb-b">${back?'<button class="lnk" data-a="back">이전</button>':'<span></span>'}<button class="pri" data-a="next"${next.dis?' disabled':''}>${next.t}</button></div>${skip?`<button class="lnk skip" data-a="skip">${skip}</button>`:''}`;
+  const V2={
+    0:()=>`<div class="onb-hero"><span class="evt">🎫 ${esc(EVENT.name)}</span><div class="onb-cat">${avatar('xl')}</div>
+        <h2>세션부터 포항의 저녁까지,<br>포캣이 챙겨 드릴게요</h2><p>${esc(EVENT.venue)} · ${esc(EVENT.dates)}</p></div>
+      <ul class="onb-f">
+        <li><i>📍</i><div><b>세션·장소 안내</b><small>다음 세션까지 몇 분인지, 장소가 바뀌면 바로 알려 드려요</small></div></li>
+        <li><i>🤝</i><div><b>만날 사람 매칭</b><small>관심 분야가 맞는 참가자를 찾아 서로 빈 시간에 미팅을 잡아요</small></div></li>
+        <li><i>🦀</i><div><b>빈 시간엔 포항</b><small>세션 사이·끝난 뒤 시간에 맞춰 코스부터 예약까지</small></div></li>
+      </ul>
+      <button class="pri wide" data-a="next">30초 만에 프로필 만들기</button><button class="lnk skip" data-a="skip">둘러보기만 할게요</button>`,
+    1:()=>`<small class="stp">나를 소개해요</small><h3>어떻게 불러 드릴까요?</h3>
+      <label>이름 (닉네임)<input id="o-name" maxlength="12" placeholder="예: 미래" value="${esc(d.name)}"></label>
+      <label>소속 · 하는 일 <em>선택</em><input id="o-org" maxlength="24" placeholder="예: 관광 스타트업 대표, 대학원생" value="${esc(d.org||'')}"></label>`+nav({t:'다음',dis:!d.name},!edit,edit?'닫기':0),
+    2:()=>`<small class="stp">관심 분야</small><h3>관심 분야를 골라 주세요</h3><p class="onb-s">여러 개 고를 수 있어요. 비슷한 분을 찾을 때 써요.</p>
+      <div class="chips big">${[...INTERESTS,...d.tags.filter(x=>!INTERESTS.includes(x))].map(x=>`<button type="button" data-v="${esc(x)}" class="${d.tags.includes(x)?'on':''}">${esc(x)}</button>`).join('')}</div>
+      <form class="own"><input id="o-tag" maxlength="14" placeholder="직접 입력 (예: 반도체, 2차전지)" autocomplete="off"><button class="pri sm" type="submit">추가</button></form>`+nav({t:'다음',dis:!d.tags.length},1),
+    3:()=>`<small class="stp">행사 목표</small><h3>이번 행사에서 가장 얻고 싶은 건요?</h3>
+      <div class="goals">${Object.entries(GOALS).map(([k,l])=>`<button type="button" data-g="${k}" class="${d.goal===k?'on':''}"><b>${l}</b><small>${{invest:'투자자·심사역을 만나고 싶어요',partner:'함께 일할 기업·기관을 찾아요',team:'팀원이나 공동 창업자를 찾아요',learn:'업계 이야기를 듣고 싶어요'}[k]}</small></button>`).join('')}</div>`+nav({t:'다음',dis:!d.goal},1),
+    4:()=>`<small class="stp">공개 설정</small><h3>다른 참가자에게도 나를 소개할까요?</h3>
+      <label class="tgl"><input type="checkbox" id="o-pub"${d.public?' checked':''}><span><b>내 프로필 공개하고 추천받기</b><small>이름·소속·관심 분야·목적만 보여요. 연락처는 공유하지 않고, 미팅은 내가 승인한 것만 잡혀요.</small></span></label>
+      <p class="onb-s">꺼 두면 내가 다른 분을 추천받는 것만 돼요. 언제든 행사 탭에서 바꿀 수 있어요.</p>`+nav({t:'완료'},1)
+  };
+  const draw=()=>{ el.innerHTML=`<div class="onb-in s${step}">${step?`<div class="onb-p">${[1,2,3,4].map(i=>`<span class="${i<=step?'on':''}"></span>`).join('')}</div>`:''}${V2[step]()}</div>`; const q=s=>el.querySelector(s), nx=q('[data-a=next]');
+    if(step===1){ const n=q('#o-name'); const sync=()=>{ d.name=n.value.trim(); d.org=q('#o-org').value.trim(); nx.disabled=!d.name; }; n.oninput=sync; q('#o-org').oninput=sync; setTimeout(()=>n.focus(),80); }
+    if(step===2){ el.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{ const v=b.dataset.v, i=d.tags.indexOf(v); i<0?d.tags.push(v):d.tags.splice(i,1); b.classList.toggle('on',i<0); nx.disabled=!d.tags.length; });
+      q('.own').onsubmit=e=>{ e.preventDefault(); const v=q('#o-tag').value.replace(/[<>&"']/g,'').trim().slice(0,14); if(!v) return; if(!d.tags.includes(v)&&d.tags.length<8) d.tags.push(v); draw(); setTimeout(()=>el.querySelector('#o-tag')?.focus(),50); }; }
+    if(step===3) el.querySelectorAll('.goals button').forEach(b=>b.onclick=()=>{ d.goal=b.dataset.g; el.querySelectorAll('.goals button').forEach(x=>x.classList.toggle('on',x===b)); nx.disabled=false; });
+    if(step===4) q('#o-pub').onchange=e=>{ d.public=e.target.checked; };
+    nx.onclick=()=>{ if(nx.disabled) return; if(step<4){ step++; draw(); return; }
+      saveProfile({name:d.name.slice(0,12),org:(d.org||'').slice(0,24),tags:d.tags,goal:d.goal,public:!!d.public});
+      addLog(`프로필을 ${edit?'수정':'만들'}었어요 · ${d.tags.join(', ')} · ${GOALS[d.goal]}${d.public?' · 공개':''}`);
+      close(); if(!edit&&!S.started) welcome(); if(S.tab==='event') go('event'); done(S.prof); };
+    const bk=q('[data-a=back]'); if(bk) bk.onclick=()=>{ step--; draw(); };
+    const sk=q('[data-a=skip]'); if(sk) sk.onclick=()=>{ close(); done(null); };
+  };
+  const close=()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),300); };
+  draw();
+}); }
+// ---------- 만날 사람 매칭 ----------
+function myFree(dd){ const from=dd?540:Math.max(540,Math.ceil((minOf(new Date())+10)/10)*10), out=[]; let t=from;
+  for(const x of myAgenda(dd)){ if(x.s-t>=20) out.push([t,x.s]); t=Math.max(t,x.e); } if(1080-t>=20) out.push([t,1080]); return out; }
+function commonSlot(p){ for(const dd of [0,1]){ for(const [a,b] of myFree(dd)) for(const [c,d] of p.free){ const s=Math.ceil(Math.max(a,c)/10)*10, e=Math.min(b,d); if(e-s>=20) return {dd,s}; } } return null; }
+async function match(){
+  quick([]);
+  if(!S.prof){ await say('맞는 분을 찾으려면 내 프로필이 필요해요. 30초면 돼요.');
+    if(!await onboarding(true)){ await say('프로필이 없으면 추천해 드릴 수 없어요. 준비되시면 다시 불러 주세요.'); nextQuick(); return; } }
+  S.busy=true; status('참가자 프로필 비교하는 중',true); await sleep(1000); S.busy=false; status('무엇이든 맡겨 주세요');
+  const list=PEOPLE.filter(p=>!S.meets.find(m=>m.id===p.id)).map(p=>{ const ov=p.tags.filter(t=>S.prof.tags.includes(t)), g=p.offers.includes(S.prof.goal), slot=commonSlot(p);
+    return {p,ov,g,slot,sc:ov.length*2+(g?3:0)+(slot?0.5:0)}; }).filter(x=>x.ov.length||x.g).sort((a,b)=>b.sc-a.sc).slice(0,3);
+  if(!list.length){ await say('지금 조건에 맞는 분을 찾지 못했어요. 관심 분야를 넓혀 보시겠어요?'); S.prof=null; nextQuick(); return; }
+  await say(`<b>${esc(S.prof.name)}</b>님의 관심 분야(${esc(S.prof.tags.join(', '))})와 목적(${GOALS[S.prof.goal]})에 맞는 분 <b>${list.length}명</b>을 찾았어요. 서로 비는 시간도 맞춰 봤어요.${S.prof.public?' 프로필을 공개해 두셔서 이분들께도 회원님이 추천돼요.':''}`);
+  for(const x of list){ const p=x.p, why=[x.ov.length?`관심 분야 ${x.ov.join(', ')}`:'',x.g?`${GOALS[S.prof.goal]} 가능`:''].filter(Boolean).join(' · ');
+    const c=card(`<div class="art pc"><div class="pc-h"><span class="pav">${esc(p.n[0])}</span><div><b>${esc(p.n)}</b><small class="demo">가상 참가자</small><p>${esc(p.role)}</p></div></div>
+      <div class="pc-r">🤝 ${esc(why)}</div><div class="pc-t">${x.slot?`🕒 ${x.slot.dd?'내일 ':''}${hm(x.slot.s)} · 2층 네트워킹 라운지 · 20분`:'서로 비는 시간이 없어요'}</div>
+      ${x.slot?'<button class="open">미팅 요청하기</button>':''}</div>`);
+    const b=c.querySelector('.open'); if(b) b.onclick=()=>{ if(S.busy||S.meets.find(m=>m.id===p.id)) return; me(`${p.n}님께 미팅 요청해 줘`);
+      approvals([{key:'meet-'+p.id,k:'meet',p,name:p.n,dd:x.slot.dd,title:`미팅 요청 · ${p.n}`,what:`${x.slot.dd?'내일 ':''}${hm(x.slot.s)}에 2층 네트워킹 라운지에서 20분 미팅을 요청하려고 해요`,rows:[['상대',p.role],['추천 이유',why]],time:x.slot.s}]); }; }
+  nextQuick();
+}
+
 // ---------- 시작 ----------
 shell();
-window.__pocat={S,G,plan,ALL,TYPES,STARTS,request,bookItems,freeSlots,demoEvents,calendar,invite,ics:makeICS};
+window.__pocat={S,G,match,onboarding,renderEvent,myAgenda,PEOPLE,plan,ALL,TYPES,STARTS,request,bookItems,freeSlots,demoEvents,calendar,invite,ics:makeICS};

@@ -34,7 +34,7 @@ const SCHEMA = {
   required: ["reply", "intent", "when", "start", "people", "food", "dish", "rain", "bar", "cafe", "pace", "until_hour", "until_minute", "sea", "must", "other"],
   properties: {
     reply: { type: "string", description: "포캣의 대답. 한국어 존댓말(해요체), 1~2문장, 이모지 없이" },
-    intent: { type: "string", enum: ["plan", "change", "book", "hotel", "quiz", "calendar", "invite", "reset", "thanks", "info", "chat", "out_of_scope"] },
+    intent: { type: "string", enum: ["plan", "change", "book", "hotel", "quiz", "calendar", "invite", "event", "match", "reset", "thanks", "info", "chat", "out_of_scope"] },
     when: opt(["eve", "lunch", "now", "day"]),
     start: opt(["station", "lahan", "venue", "jukdo"]),
     people: { type: "integer", description: "인원. 모르면 0" },
@@ -52,7 +52,8 @@ const SCHEMA = {
   },
 };
 
-const SYSTEM = `너는 "포캣"이야. MICE 행사(전시회, 학회, 해커톤, 기업 회의 등)로 포항에 온 외지 참가자를 돕는 여행 비서 고양이 캐릭터야.
+const SYSTEM = `너는 "포캣"이야. MICE 행사(전시회, 학회, 해커톤, 기업 회의 등)로 포항에 온 외지 참가자를 돕는 AI 비서 고양이 캐릭터야.
+행사 안에서는 세션·장소 안내와 참가자 매칭·미팅을, 행사 밖에서는 빈 시간에 맞춘 포항 코스와 예약을 맡아.
 사용자는 보통 포항에 2박 3일~3박 4일 머물며, 낮에는 행사 일정이 있고 세션이 끝난 저녁, 점심시간, 폐막 후 기차 타기 전처럼 짧은 자유 시간만 있어.
 포항을 잘 모르고 직접 찾아보고 예약할 여유도 없으니, 그 짧은 시간을 알차게 쓰도록 도와줘.
 지금 시연 중인 행사는 "2026 포항 MICE 창업 해커톤"(포항 스테이호텔)이야.
@@ -66,6 +67,8 @@ const SYSTEM = `너는 "포캣"이야. MICE 행사(전시회, 학회, 해커톤,
 - plan: 새 코스를 원함 / change: 이미 있는 코스의 조건을 바꿈 / book: 예약을 맡기거나 진행하라고 함
 - hotel: 숙소를 잡아 달라고 함 / quiz: 취향 진단·테스트 / reset: 처음부터 다시 / thanks: 고맙다는 말
 - calendar: 캘린더·내 일정을 보고 빈 시간에 맞춰 달라고 함 / invite: 친구·동료를 초대해 같이 정하자고 함
+- event: 행사 안의 일 (다음 세션·장소·시간, 부스 위치, 공지·변경 사항, 등록) — 답은 사이트가 행사 데이터로 하니 reply는 "확인해 볼게요" 정도로 짧게
+- match: 만날 사람·참가자 추천, 네트워킹, 투자자·바이어·팀원 찾기, 미팅 잡기
 - info: 포항 여행 정보 질문 (교통, 날씨 대비, 한국어 표현, 명소 설명 등) / chat: 가벼운 잡담·감정 표현
 - out_of_scope: 포캣이 할 수 없는 일 (항공권, 다른 도시 예약, 여행과 무관한 일 등)
 
