@@ -461,6 +461,19 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .famg small{font-size:11.5px;color:var(--sub);line-height:1.4}
 .famg em{font-style:normal;font-size:11.5px;font-weight:600;color:var(--acc-ink);margin-top:2px}
 .fam .open.go:disabled{opacity:.45}
+/* 주변 검색 */
+.nl{padding:2px 14px 6px}
+.ni{display:flex;gap:11px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.ni:first-child{border-top:0}
+.ni img,.nimg{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:#F2F4F6;display:grid;place-items:center;font-size:22px}
+.ni>div{flex:1;min-width:0}
+.ni b{display:block;font-size:14.5px;line-height:1.3}
+.ni small{display:block;font-size:12.5px;color:var(--acc-ink);font-weight:600;margin-top:2px}
+.ni small.ad{color:var(--mute);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ni .lk{flex:none}
+.near .src{font-size:11px;color:var(--mute);padding:4px 16px 12px}
+.nchips{display:flex;flex-wrap:wrap;gap:6px}
+.nchips button{font-size:13.5px;padding:8px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;font-weight:600}
 
 </style>
 </head>
@@ -965,7 +978,7 @@ async function askAI(t){
 function fromAI(a){
   const u={ai:true,intent:a.intent,reply:a.reply};
   const yn=v=>v==='yes'?true:v==='no'?false:undefined;
-  if(a.intent==='reset') u.reset=true; if(a.intent==='thanks') u.thanks=true; if(a.intent==='quiz') u.quiz=true; if(a.intent==='hotel') u.hotel=true; if(a.intent==='book') u.book=true; if(a.intent==='plan') u.plan=true; if(a.intent==='calendar') u.calendar=true; if(a.intent==='invite') u.invite=true; if(a.intent==='match') u.match=true; if(a.intent==='event') u.event=true; if(a.intent==='meeting_change') u.resched=true;
+  if(a.intent==='reset') u.reset=true; if(a.intent==='thanks') u.thanks=true; if(a.intent==='quiz') u.quiz=true; if(a.intent==='hotel') u.hotel=true; if(a.intent==='book') u.book=true; if(a.intent==='plan') u.plan=true; if(a.intent==='calendar') u.calendar=true; if(a.intent==='invite') u.invite=true; if(a.intent==='match') u.match=true; if(a.intent==='event') u.event=true; if(a.intent==='meeting_change') u.resched=true; if(a.intent==='nearby') u.near=true;
   if(a.when) u.when=a.when; if(a.start&&STARTS[a.start]) u.start=a.start; if(a.people>0) u.people=Math.min(10,a.people);
   if(a.food) u.food=a.food; if(a.dish) u.dish=String(a.dish).slice(0,10);
   const rn=yn(a.rain); if(rn!==undefined) u.rain=rn; const br=yn(a.bar); if(br!==undefined) u.bar=br; const cf=yn(a.cafe); if(cf!==undefined) u.cafe=cf;
@@ -1007,6 +1020,7 @@ async function request(t,shown){
   if(/(유명한|대표|가 ?볼 ?만한|추천).{0,6}(관광지|명소|곳|데)/.test(t)&&!/코스|짜/.test(t)&&!(S.seq.length&&(swapReq(t).avoid||/가 ?보고 ?싶|위주|넣어|바꿔|다시|보다|말고|대신/.test(t)))){ await famousChat(); return; }
   if(/연결(된|한)? ?앱|앱 연(결|동)|연동|커넥터|connector/i.test(t)){ await appsChat(); return; }
   if(isNextQ(t)){ await eventAnswer(t); return; }
+  if(isNearQ(t)){ await nearby(nearType(t),{here:/내 ?위치|여기|지금 (있는|계신) ?(곳|데)/.test(t)}); return; }
   { const sw=swapReq(t); if(S.seq.length&&(sw.avoid||sw.famous)){ await applySwap(sw); return; } if(sw.famous) S.famous=true; }
   const u=await understand(t);
   if(!u.ai&&!S.seq.length){ const f=faq(t,true); if(f){ await say(f.a); if(f.q) quick(f.q); else nextQuick(); return; } }
@@ -1016,6 +1030,7 @@ async function request(t,shown){
   if(u.quiz){ quiz(); return; }
   if(u.calendar){ calendar(); return; }
   if(u.invite){ invite(); return; }
+  if(u.near){ await nearby(nearType(t)||'food',{here:/내 ?위치|여기/.test(t)}); return; }
   if(u.resched){ if(S.meets.length) await reschedule(t); else { await say('아직 잡힌 미팅이 없어요. 먼저 만날 사람을 추천받아 볼까요?'); quick([{label:'나와 맞는 사람 추천해 줘'}]); } return; }
   if(u.match){ match(); return; }
   if(u.event){ await eventAnswer(t); return; }
@@ -1567,6 +1582,7 @@ function renderEvent(){
     ...gaps.map((g,i)=>({m:g.from,h:`<div class="ev gap"><time>${hm(g.from)}</time><div><b>빈 시간 · ${hm(g.until)}까지</b><small>${slotKind(g)?slotKind(g)+' ':''}${g.until-g.from}분</small></div><button class="gbtn" data-g="${i}">포캣에게 맡기기</button></div>`}))].sort((a,b)=>a.m-b.m);
   h+=`<div class="blk"><div class="blk-h"><span>오늘 프로그램</span><small class="mute">☆를 누르면 내 일정에 담겨요</small></div>${rows.map(r=>r.h).join('')}</div>`;
   h+=`<div class="blk"><div class="blk-h"><span>👤 내 프로필</span><button class="lnk" id="pedit">${S.prof?'수정':'만들기'}</button></div>${S.prof?`<div class="mep"><span class="pav">${esc(S.prof.name[0])}</span><div><b>${esc(S.prof.name)}</b>${S.prof.org?` · ${esc(S.prof.org)}`:''}<small>${esc(S.prof.tags.join(', '))} · ${GOALS[S.prof.goal]}</small></div><span class="st ${S.prof.public?'s-완료':''}">${S.prof.public?'공개 중':'비공개'}</span></div>`:'<p class="mute">프로필을 만들면 관심 분야가 맞는 참가자를 추천받을 수 있어요.</p>'}</div>`;
+  h+=`<div class="blk"><div class="blk-h"><span>📍 행사장 주변</span><small class="mute">한국관광공사 실시간</small></div><div class="nchips">${Object.entries(NEAR_T).filter(([k])=>k!=='shop').map(([k,[l,ic]])=>`<button data-nt="${k}">${ic} ${l}</button>`).join('')}</div></div>`;
   h+=`<div class="blk nday"><div class="blk-h"><span>🌅 행사 다음 날</span></div><p>행사가 끝났다고 바로 돌아가긴 아쉽잖아요. 09:30부터 21:00까지, 바다·시장·야경을 하루에 담아 드릴게요.</p><button class="pri sm" id="nday">하루 풀코스 짜기</button></div>`;
   h+=`<div class="blk"><div class="blk-h"><span>🤝 만날 사람</span></div>${S.meets.map((m,i)=>`<div class="bk"><b>${esc(m.name)} · ${esc(m.role)}</b><span class="st s-완료">${m.dd?'내일 ':''}${hm(m.s)}</span>${S.apps.gcal||S.apps.mail?`<div class="lks">${S.apps.gcal?`<button class="lk" data-mg="${i}">📅 캘린더</button>`:''}${S.apps.mail?`<button class="lk" data-mm="${i}">✉️ 메일</button>`:''}</div>`:''}</div>`).join('')||'<p class="mute">관심 분야가 맞는 참가자를 찾아 미팅까지 잡아 드려요.</p>'}
     <button class="pri sm" id="mtc">나와 맞는 사람 추천받기</button></div>`;
@@ -1579,6 +1595,7 @@ function renderEvent(){
     const top=el.scrollTop; go('event'); const pg=viewEl.querySelector('.page'); if(pg) pg.scrollTop=top; });
   el.querySelectorAll('.gbtn').forEach(b=>b.onclick=()=>{ if(S.busy) return; const g=gaps[+b.dataset.g]; go('chat'); me(`${slotLabel(g)}에 맞춰 짜 줘`); useSlot(g); });
   el.querySelector('#apps').onclick=()=>appsSheet();
+  el.querySelectorAll('[data-nt]').forEach(b=>b.onclick=()=>{ if(S.busy) return; const k=b.dataset.nt; go('chat'); me(`행사장 근처 ${NEAR_T[k][0]} 알려줘`); nearby(k); });
   el.querySelector('#nday').onclick=()=>{ if(S.busy) return; go('chat'); request('행사 다음 날 포항 하루 풀코스 짜 줘'); };
   el.querySelectorAll('[data-mg]').forEach(b=>b.onclick=()=>meetGcal(S.meets[+b.dataset.mg])); el.querySelectorAll('[data-mm]').forEach(b=>b.onclick=()=>meetMail(S.meets[+b.dataset.mm]));
   el.querySelector('#pedit').onclick=()=>{ if(!S.busy) onboarding(true); };
@@ -1790,9 +1807,40 @@ async function famousChat(){ const keep=[S.when,S.from,S.until,S.dayTrip,S.start
   S.picked=true; const ids=await pickSights();
   if(ids&&ids.length){ S.must=ids; [S.when,S.from,S.until,S.dayTrip,S.start]=keep; if(!S.when) S.when=null; flow(); }
   else { [S.when,S.from,S.until,S.dayTrip,S.start]=keep; await say('좋아요, 그럼 제가 골라서 짤게요.'); flow(); } }
+// ---------- 주변 검색 (한국관광공사 TourAPI 실시간) ----------
+// 키는 AI 서버에만 있고, 여기서는 위치·종류만 보내 결과를 받는다. 내 위치는 사용자가 허락할 때만 쓰고 저장하지 않는다.
+const NEAR_T={food:['맛집','🍽️'],cafe:['카페','☕'],sight:['관광지','📍'],culture:['전시·문화','🖼️'],stay:['숙소','🏨'],shop:['쇼핑','🛍️']};
+function nearType(t){ if(/카페|커피|디저트|빵/.test(t)) return 'cafe'; if(/숙소|호텔|숙박|잘 ?곳|모텔|게스트/.test(t)) return 'stay'; if(/전시|미술관|박물관|문화/.test(t)) return 'culture';
+  if(/쇼핑|기념품|살 ?것|선물/.test(t)) return 'shop'; if(/맛집|식당|밥|먹을|뭐 ?먹|먹 ?지|먹을 ?데|음식|점심|저녁 ?먹|배고/.test(t)) return 'food'; if(/관광지|볼거리|볼 ?것|명소|가 ?볼|구경|놀 ?곳|갈 ?만한/.test(t)) return 'sight'; return null; }
+function isNearQ(t){ return /근처|주변|가까운|인근|가까이|도보|걸어서 갈/.test(t)&&!!nearType(t)&&!/코스|짜 ?줘|일정/.test(t); }
+const fmtD=m=>m<1000?`${m}m`:`${(m/1000).toFixed(1)}km`;
+function myPos(){ return new Promise(res=>{ if(!navigator.geolocation){ res(null); return; } navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(4),lng:+p.coords.longitude.toFixed(4)}),()=>res(null),{timeout:8000,maximumAge:120000}); }); }
+async function nearby(type,opt={}){
+  quick([]); if(!AI_URL){ await say('주변 검색은 서버가 연결된 버전에서만 쓸 수 있어요.'); nextQuick(); return; }
+  let o={name:'행사장',lat:STARTS.venue.lat,lng:STARTS.venue.lng};
+  if(opt.here){ status('내 위치 확인하는 중',true); const p=await myPos(); status('무엇이든 맡겨 주세요');
+    if(p&&p.lat>35.7&&p.lat<36.4&&p.lng>129&&p.lng<129.7) o={name:'지금 계신 곳',...p}; else await say(p?'지금 계신 곳이 포항 밖이라 행사장 기준으로 찾아볼게요.':'위치를 가져오지 못해서 행사장 기준으로 찾아볼게요.'); }
+  const [label,ic]=NEAR_T[type]; const radius=type==='cafe'||type==='culture'?5000:type==='sight'?4000:2500;
+  S.busy=true; status(`한국관광공사 데이터에서 ${label} 찾는 중`,true);
+  let d=null; try{ const r=await fetch(`${AI_URL}/nearby?lat=${o.lat}&lng=${o.lng}&type=${type}&radius=${radius}`); if(r.ok) d=await r.json(); }catch(e){}
+  S.busy=false; status('무엇이든 맡겨 주세요');
+  const items=(d&&d.items)||[];
+  if(!d){ await say('지금 관광공사 데이터를 불러오지 못했어요. 잠시 뒤에 다시 물어봐 주세요.'); nextQuick(); return; }
+  if(!items.length){ await say(`${o.name} 반경 ${fmtD(radius)} 안에서 관광공사에 등록된 ${label}을 찾지 못했어요.`); quick(nearChips(type,opt)); return; }
+  addLog(`${o.name} 주변 ${label} ${items.length}곳 찾기 (관광공사 TourAPI)`);
+  await say(`${o.name}에서 가까운 ${label} <b>${items.length}곳</b>이에요. 한국관광공사 데이터에서 방금 찾아봤어요.`);
+  const from={name:o.name==='행사장'?STARTS.venue.name.replace(/^행사장 \(|\)$/g,''):'현재 위치',lat:o.lat,lng:o.lng};
+  const c=card(`<div class="art near"><div class="art-h"><small>${ic} ${esc(o.name)} 주변 ${label} · 반경 ${fmtD(radius)}</small></div>
+    <div class="nl">${items.map((x,i)=>`<div class="ni">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="nimg">${ic}</span>`}<div><b>${esc(x.title)}</b><small>${fmtD(x.dist)} · ${x.dist<=1200?`걸어서 ${Math.max(2,Math.round(x.dist*1.3/75))}분`:`택시 ${Math.round(5+x.dist*1.3/400)}분`}</small><small class="ad">${esc(x.addr)}</small></div>
+      ${S.apps.map&&x.lat?`<a class="lk" href="${routeURL(from,{name:x.title,lat:x.lat,lng:x.lng})}" target="_blank" rel="noopener">길찾기</a>`:''}</div>`).join('')}</div>
+    <p class="src">출처: 한국관광공사 TourAPI · 실시간 조회 · 사진은 공공누리 이용 조건에 따름</p></div>`);
+  quick(nearChips(type,opt)); }
+function nearChips(type,opt){ return [...Object.entries(NEAR_T).filter(([k])=>k!==type&&k!=='shop').slice(0,3).map(([k,[l,ic]])=>({label:`${ic} 주변 ${l}`,fn:()=>{ me(`근처 ${l} 알려줘`); nearby(k,opt); }})),
+  ...(opt.here?[]:[{label:'📍 내 위치 기준으로',fn:()=>{ me('내 위치 기준으로 찾아 줘'); nearby(type,{here:true}); }}])]; }
+
 // ---------- 시작 ----------
 shell();
-window.__pocat={S,G,match,swapReq,famousFor,appsSheet,routeURL,gcalURL,askTime,isNextQ,onboarding,renderEvent,myAgenda,PEOPLE,plan,ALL,TYPES,STARTS,request,bookItems,freeSlots,demoEvents,calendar,invite,ics:makeICS};
+window.__pocat={S,G,match,nearby,isNearQ,nearType,swapReq,famousFor,appsSheet,routeURL,gcalURL,askTime,isNextQ,onboarding,renderEvent,myAgenda,PEOPLE,plan,ALL,TYPES,STARTS,request,bookItems,freeSlots,demoEvents,calendar,invite,ics:makeICS};
 
 })();
 </script>

@@ -7,6 +7,7 @@ import { DurableObject } from "cloudflare:workers";
 
 interface Env {
   ANTHROPIC_API_KEY: string;
+  TOURAPI_KEY: string;
   MODEL: string;
   ALLOWED_ORIGINS: string;
   ROOMS: DurableObjectNamespace<Room>;
@@ -34,7 +35,7 @@ const SCHEMA = {
   required: ["reply", "intent", "when", "start", "people", "food", "dish", "rain", "bar", "cafe", "pace", "until_hour", "until_minute", "sea", "must", "other"],
   properties: {
     reply: { type: "string", description: "포캣의 대답. 한국어 존댓말(해요체), 1~2문장, 이모지 없이" },
-    intent: { type: "string", enum: ["plan", "change", "book", "hotel", "quiz", "calendar", "invite", "event", "match", "meeting_change", "reset", "thanks", "info", "chat", "out_of_scope"] },
+    intent: { type: "string", enum: ["plan", "change", "book", "hotel", "quiz", "calendar", "invite", "event", "match", "meeting_change", "nearby", "reset", "thanks", "info", "chat", "out_of_scope"] },
     when: opt(["eve", "lunch", "now", "day"]),
     start: opt(["station", "lahan", "venue", "jukdo"]),
     people: { type: "integer", description: "인원. 모르면 0" },
@@ -68,6 +69,7 @@ const SYSTEM = `너는 "포캣"이야. MICE 행사(전시회, 학회, 해커톤,
 - hotel: 숙소를 잡아 달라고 함 / quiz: 취향 진단·테스트 / reset: 처음부터 다시 / thanks: 고맙다는 말
 - calendar: 캘린더·내 일정을 보고 빈 시간에 맞춰 달라고 함 / invite: 친구·동료를 초대해 같이 정하자고 함
 - event: 행사 안의 일 (다음 세션·장소·시간, 부스 위치, 공지·변경 사항, 등록) — 답은 사이트가 행사 데이터로 하니 reply는 "확인해 볼게요" 정도로 짧게
+- nearby: 행사장·지금 있는 곳 "근처/주변"의 맛집·카페·관광지·숙소를 찾아 달라고 함 (코스를 짜 달라는 게 아님)
 - meeting_change: 이미 잡은 미팅의 시간을 바꾸거나 옮기고 싶다고 함 ("미팅 1시로 바꿔 줘", "약속 좀 미뤄 줘"). 새 시각은 until_hour/until_minute에 넣어 (코스 종료 시각이 아님)
 - match: 만날 사람·참가자 추천, 네트워킹, 투자자·바이어·팀원 찾기, 미팅 잡기
 - info: 포항 여행 정보 질문 (교통, 날씨 대비, 한국어 표현, 명소 설명 등) / chat: 가벼운 잡담·감정 표현
@@ -97,7 +99,7 @@ type Turn = { role: "user" | "assistant"; text: string };
 function cors(origin: string, env: Env): Record<string, string> {
   const ok = env.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).includes(origin);
   return ok
-    ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", Vary: "Origin" }
+    ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", Vary: "Origin" }
     : {};
 }
 
@@ -143,10 +145,51 @@ export class Room extends DurableObject<Env> {
   async alarm() { await this.ctx.storage.deleteAll(); }
 }
 
+// ---------- 주변 검색: 한국관광공사 TourAPI (KorService2 위치기반 관광정보) ----------
+// 키는 서버 비밀 값(TOURAPI_KEY)에만 있고, 브라우저에는 결과만 보낸다. 같은 요청은 1시간 캐시.
+const NEARBY: Record<string, { ct: string; cat3?: string }> = {
+  sight: { ct: "12" }, culture: { ct: "14" }, food: { ct: "39" }, cafe: { ct: "39", cat3: "A05020900" }, stay: { ct: "32" }, shop: { ct: "38" }, leisure: { ct: "28" },
+};
+async function nearby(url: URL, env: Env, h: Record<string, string>, ctx: ExecutionContext): Promise<Response> {
+  const lat = Number(url.searchParams.get("lat")), lng = Number(url.searchParams.get("lng"));
+  const type = url.searchParams.get("type") || "sight", t = NEARBY[type];
+  const radius = Math.min(5000, Math.max(300, Number(url.searchParams.get("radius")) || 2000));
+  if (!t || !(lat > 35.7 && lat < 36.4 && lng > 129 && lng < 129.7)) return json({ error: "bad_query" }, 400, h); // 포항 주변만
+  const cacheKey = new Request(`https://cache.pocat/nearby?lat=${lat.toFixed(3)}&lng=${lng.toFixed(3)}&type=${type}&r=${radius}`);
+  const hit = await (caches as unknown as { default: Cache }).default.match(cacheKey);
+  if (hit) return new Response(hit.body, { headers: { ...Object.fromEntries(hit.headers), ...h } });
+  const q = new URLSearchParams({ serviceKey: env.TOURAPI_KEY, MobileOS: "ETC", MobileApp: "pocat", _type: "json", arrange: "S", numOfRows: "60", pageNo: "1",
+    mapX: lng.toFixed(6), mapY: lat.toFixed(6), radius: String(radius), contentTypeId: t.ct });
+  let items: any[] = [];
+  try {
+    const r = await fetch("https://apis.data.go.kr/B551011/KorService2/locationBasedList2?" + q.toString(), { cf: { cacheTtl: 0 } } as RequestInit);
+    const d: any = await r.json();
+    const it = d?.response?.body?.items?.item;
+    items = Array.isArray(it) ? it : it ? [it] : [];
+  } catch {
+    return json({ error: "tourapi" }, 502, h);
+  }
+  const isCafe = (x: any) => x.cat3 === "A05020900" || String(x.lclsSystm3 || "").startsWith("FD05");
+  if (type === "cafe") items = items.filter(isCafe);
+  else if (type === "food") items = items.filter((x) => !isCafe(x));
+  const out = items.slice(0, 8).map((x) => ({
+    id: String(x.contentid), title: String(x.title || "").slice(0, 40), addr: String(x.addr1 || "").slice(0, 60),
+    dist: Math.round(Number(x.dist) || 0), lat: Number(x.mapy), lng: Number(x.mapx), img: String(x.firstimage2 || x.firstimage || "").replace(/^http:/, "https:"),
+  }));
+  const res = json({ type, items: out, source: "한국관광공사 TourAPI" }, 200, { "Cache-Control": "public, max-age=3600" });
+  ctx.waitUntil((caches as unknown as { default: Cache }).default.put(cacheKey, res.clone()));
+  return new Response(res.body, { headers: { ...Object.fromEntries(res.headers), ...h } });
+}
+
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const origin = req.headers.get("Origin") || "";
     const h = cors(origin, env);
+    const u0 = new URL(req.url);
+    if (u0.pathname === "/nearby" && req.method === "GET") {
+      if (!h["Access-Control-Allow-Origin"]) return json({ error: "origin" }, 403, h);
+      return nearby(u0, env, h, ctx);
+    }
     const room = new URL(req.url).pathname.match(/^\/room\/([a-z0-9]{6,16})$/);
     if (room) {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426 });
