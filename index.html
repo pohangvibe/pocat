@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>포캣 Pocat · 주머니 속 여행 비서</title>
-<meta name="description" content="취향과 일정을 알려 주면, 포캣이 코스를 짜고 식당·택시·체험 예약까지 대신 맡아 주는 AI 여행 에이전트 (시연 버전).">
+<meta name="description" content="행사·전시·학회로 포항에 온 참가자가 남는 시간을 알려 주면, 포캣이 코스를 짜고 식당·택시·체험 예약까지 대신 맡아 주는 AI 여행 에이전트 (시연 버전).">
 <meta property="og:title" content="포캣 Pocat · 주머니 속 여행 비서">
-<meta property="og:description" content="코스부터 예약까지, 말만 하면 포캣이 다 해 줄게요.">
+<meta property="og:description" content="행사 사이 남는 시간, 코스부터 예약까지 포캣에게 맡기세요.">
 <meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -294,6 +294,9 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
   .splash{border-radius:47px}
 }
 
+/* 참가 중인 행사 표시 */
+.hello .evt{display:inline-block;margin:4px 0 2px;padding:5px 11px;border-radius:99px;background:#E8F6EF;color:var(--me);font-size:12.5px;font-weight:600}
+
 </style>
 </head>
 <body>
@@ -301,9 +304,9 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
   <aside class="intro">
     <img class="intro-ic" src="assets/icon-192.png" alt="">
     <h1>포캣 <span>Pocat</span></h1>
-    <p class="lead">주머니 속 여행 비서.<br>말만 하면 코스부터 예약까지 맡아 줘요.</p>
+    <p class="lead">행사로 포항에 온 참가자를 위한 여행 비서.<br>남는 시간만 말하면 코스부터 예약까지 맡아 드려요.</p>
     <ul>
-      <li><b>맡기면</b> 남는 시간에 맞춰 코스를 짜고</li>
+      <li><b>맡기면</b> 세션 뒤 저녁·점심시간·기차 전 시간에 맞춰 코스를 짜고</li>
       <li><b>승인하면</b> 식당·택시·숙소를 대신 예약하고</li>
       <li><b>끝나면</b> 내 여행 탭에 모두 정리해 둬요</li>
     </ul>
@@ -534,17 +537,20 @@ const TYPES={
   collector:{em:'📸',name:'감성 수집형',line:'특별한 순간을 나만의 컬렉션으로.',w:[2,0,2,1],kw:['감성 스폿','야경','인생 사진']}
 };
 const Q=[
-  {k:'t1',q:'여행에서 제일 설레는 순간은 언제야?',o:[['🌊','탁 트인 바다를 볼 때','recharger'],['🍜','현지 맛집에서 첫입 먹을 때','foodie'],['💡','몰랐던 이야기를 알게 될 때','innovator'],['📸','인생 사진을 건졌을 때','collector']]},
-  {k:'t2',q:'낯선 도시에서 맞는 첫 저녁, 너라면?',o:[['🚶','바닷가를 천천히 걷는다','recharger'],['🐟','시장 골목부터 간다','foodie'],['🏛','그 도시만의 명소를 찾는다','innovator'],['☕','분위기 좋은 카페를 찾는다','collector']]}
+  {k:'t1',q:'여행에서 제일 설레는 순간은 언제예요?',o:[['🌊','탁 트인 바다를 볼 때','recharger'],['🍜','현지 맛집에서 첫입 먹을 때','foodie'],['💡','몰랐던 이야기를 알게 될 때','innovator'],['📸','인생 사진을 건졌을 때','collector']]},
+  {k:'t2',q:'행사가 끝난 첫 저녁, 어떻게 보내고 싶으세요?',o:[['🚶','바닷가를 천천히 걷기','recharger'],['🐟','시장 골목부터 가기','foodie'],['🏛','그 도시만의 명소 찾기','innovator'],['☕','분위기 좋은 카페 찾기','collector']]}
 ];
 
 // ---------- 출발지 ----------
 const STARTS={
-  station:{name:'포항역',em:'🚉',lat:36.0712,lng:129.3406},
-  lahan:{name:'영일대 숙소 (라한호텔)',em:'🏨',lat:36.0616,lng:129.3786},
   venue:{name:'행사장 (포항 스테이호텔)',em:'🏢',lat:36.0249,lng:129.3676},
+  lahan:{name:'영일대 숙소 (라한호텔)',em:'🏨',lat:36.0616,lng:129.3786},
+  station:{name:'포항역',em:'🚉',lat:36.0712,lng:129.3406},
   jukdo:{name:'죽도시장',em:'🐟',lat:base.jukdo.lat,lng:base.jukdo.lng}
 };
+
+// ---------- 참가 중인 행사 (시연용: 2026 포항 MICE 창업 해커톤) ----------
+const EVENT={name:'2026 포항 MICE 창업 해커톤',venue:'포항 스테이호텔',dates:'12/11(금) – 12/12(토)'};
 
 // ---------- 장소 도우미 ----------
 const vname=v=>(v.name&&v.name.ko)||KONAME[v.id]||(v.b&&(v.b.nameKo||v.b.name))||v.id;
@@ -593,7 +599,7 @@ function score(v,o){
 function plan(o){
   const d=o.dayTrip?tomorrow():today(), seq=[], used=new Set(), cnt={};
   let t=o.from, pos=o.start;
-  const maxStops=(o.pace==='calm'?3:5)+(o.dayTrip?2:0), maxMove=o.dayTrip?60:30;
+  const maxStops=(o.pace==='calm'?3:5)+(o.dayTrip?2:0), maxMove=o.maxMove||(o.dayTrip?60:30);
   const MEALS=[[690,810],[1050,1200]];
   const pool=ALL.filter(v=>!o.ex.has(v.id)&&(o.dayTrip||!v.day));
   while(seq.length<maxStops){
@@ -643,7 +649,7 @@ let viewEl, chatEl, logEl, quickEl, statusEl;
 function shell(){
   app.innerHTML=`<div class="sbar" aria-hidden="true"><time id="clk"></time><span class="sb-ic"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5l2.4-2.9a3.6 3.6 0 0 0-4.8 0zM3.4 6.3a7 7 0 0 1 9.2 0l1.6-1.9a9.6 9.6 0 0 0-12.4 0zM.2 2.6l1.6 1.9a11.6 11.6 0 0 1 12.4 0l1.6-1.9a14.2 14.2 0 0 0-15.6 0z"/></svg><i class="bat"><i></i></i></span></div>
     <header class="hdr"><span class="hdr-sp"></span><button class="me" id="hav" aria-label="포캣 활동 보기">${avatar()}
-      <span class="hname">포캣</span><span class="hst" id="hst"><i></i><span>무엇이든 맡겨 줘</span></span></button>
+      <span class="hname">포캣</span><span class="hst" id="hst"><i></i><span>무엇이든 맡겨 주세요</span></span></button>
       <button class="hbtn" id="hnew" aria-label="새 대화"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></header>
     <main class="view" id="view"></main>
     <nav class="tabs" id="tabs">
@@ -661,7 +667,7 @@ function shell(){
   chatEl=document.createElement('section'); chatEl.className='chat';
   chatEl.innerHTML=`<div class="log" id="log" aria-live="polite"></div>
     <div class="dock"><div class="quick" id="quick"></div>
-      <form class="inp" id="frm"><input id="txt" placeholder="포캣에게 맡길 일을 말해 줘" autocomplete="off" aria-label="포캣에게 보낼 메시지">
+      <form class="inp" id="frm"><input id="txt" placeholder="포캣에게 맡길 일을 말씀해 주세요" autocomplete="off" aria-label="포캣에게 보낼 메시지">
       <button aria-label="보내기"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form></div>`;
   logEl=chatEl.querySelector('#log'); quickEl=chatEl.querySelector('#quick');
   const ti=chatEl.querySelector('#txt'), sb=chatEl.querySelector('#frm button'); const sync=()=>sb.classList.toggle('on',!!ti.value.trim()); ti.oninput=sync;
@@ -692,16 +698,17 @@ function card(html){ clearWelcome(); return row(html,'cat wide'); }
 function quick(list){ quickEl.innerHTML=''; for(const c of list){ const b=document.createElement('button'); b.className='qk'; b.textContent=c.label; b.onclick=()=>{ if(S.busy) return; c.fn?c.fn():request(c.say||c.label); }; quickEl.appendChild(b); } }
 
 const SUGG=[
-  {t:'오늘 저녁 포항 코스 짜 줘',d:'18–22시 · 취향 맞춤',ic:'🌙'},
-  {t:'기차 타기 전 3시간 알차게 놀래',d:'포항역 출발 · 시간 안에 딱 끝나게',ic:'🚉'},
-  {t:'4명이서 대게 먹을 저녁 예약해 줘',d:'코스 짜고 식당 예약까지',ic:'🦀'},
-  {t:'비 오는 날 갈 만한 곳 알려 줘',d:'실내 위주로',ic:'☔'}
+  {t:'오늘 세션 끝나고 저녁 코스 짜 줘',d:'행사장 출발 · 18–22시',ic:'🌙'},
+  {t:'동료 4명이랑 대게 회식 예약해 줘',d:'단체 자리 · 코스와 예약까지',ic:'🦀'},
+  {t:'점심시간에 행사장 근처 맛집 가고 싶어',d:'12:00–13:30 · 가까운 곳만',ic:'🍱'},
+  {t:'폐막하고 기차 타기 전 3시간 놀래',d:'포항역까지 시간 맞춰',ic:'🚉'}
 ];
 function welcome(){
   logEl.innerHTML=`<div class="hello" id="hello">${avatar('xl')}
-    <h2>안녕, 나는 포캣이야</h2><p>코스 짜기부터 식당·택시 예약까지<br>무엇을 맡길까?</p>
+    <span class="evt">🎫 ${EVENT.name} 참가자용</span>
+    <h2>안녕하세요, 포캣이에요</h2><p>행사 사이 남는 시간만 알려 주세요.<br>코스부터 식당·택시 예약까지 맡아 드릴게요.</p>
     <div class="sugg">${SUGG.map((s,i)=>`<button data-i="${i}"><span class="ic">${s.ic}</span><span><b>${s.t}</b><small>${s.d}</small></span></button>`).join('')}</div>
-    <button class="quiz-link" id="qz">먼저 내 여행 취향부터 알아볼래 →</button></div>`;
+    <button class="quiz-link" id="qz">먼저 내 여행 취향부터 알아볼래요 →</button></div>`;
   logEl.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>request(SUGG[+b.dataset.i].t));
   logEl.querySelector('#qz').onclick=()=>{ me('내 여행 취향부터 알아볼래'); quiz(); };
   quick([]);
@@ -711,8 +718,8 @@ function clearWelcome(){ const h=document.getElementById('hello'); if(h) h.remov
 // ---------- 말 이해하기 (규칙 기반 시연) ----------
 function parse(t){
   const u={}, neg=/빼|말고|없이|싫/.test(t);
-  if(/지금|바로|기차|ktx|3시간|세 시간/i.test(t)) u.when='now'; else if(/내일|하루 종일|하루/.test(t)) u.when='day'; else if(/저녁|오늘 밤|밤에|야경/.test(t)) u.when='eve';
-  if(/포항역|기차|ktx|역에서/i.test(t)) u.start='station'; else if(/영일대|숙소|라한/.test(t)) u.start='lahan'; else if(/행사장|스테이|컨벤션|poex/i.test(t)) u.start='venue'; else if(/죽도/.test(t)) u.start='jukdo';
+  if(/점심/.test(t)) u.when='lunch'; else if(/지금|바로|기차|ktx|3시간|세 시간|폐막/i.test(t)) u.when='now'; else if(/내일|하루 종일|하루|자유 일정/.test(t)) u.when='day'; else if(/저녁|오늘 밤|밤에|야경|세션 끝|행사 끝|일정 끝|끝나고|퇴근|회식/.test(t)) u.when='eve';
+  if(/포항역|기차|ktx|역에서/i.test(t)) u.start='station'; else if(/영일대|숙소|라한/.test(t)) u.start='lahan'; else if(/행사장|스테이|컨벤션|poex|세션|점심/i.test(t)) u.start='venue'; else if(/죽도/.test(t)) u.start='jukdo';
   const pm=t.match(/(\d+)\s*명|(둘|셋|넷|다섯)이서/); if(/혼자/.test(t)) u.people=1; else if(pm) u.people=pm[1]?Math.min(10,+pm[1]):{둘:2,셋:3,넷:4,다섯:5}[pm[2]];
   if(/고기|갈비|삼겹/.test(t)) u.food='meat'; else if(/대게|해산물|물회|횟집|생선|회 먹|회를|회랑|바다 음식/.test(t)) u.food='seafood';
   const dm=t.match(/대게|물회|갈비|곰탕|짬뽕|초밥/); if(dm) u.dish=dm[0];
@@ -760,25 +767,28 @@ async function understand(t){
   if(AI_URL){ status('포캣이 생각하는 중',true); S.busy=true;
     try{ const u=fromAI(await askAI(t)); return u; }
     catch(e){ /* 서버가 없거나 느리면 규칙으로 */ }
-    finally{ S.busy=false; status('무엇이든 맡겨 줘'); } }
+    finally{ S.busy=false; status('무엇이든 맡겨 주세요'); } }
   return parse(t);
 }
 // AI가 없을 때도 자주 나올 질문에는 답하기
 const ASK=(...l)=>l.map(x=>({label:x}));
 const FAQ=[
-  {pre:1,re:/^(안녕|하이|hi|hello|ㅎㅇ|반가)/i, a:()=>'안녕! 나는 포캣이야. 포항에서 남는 시간만 알려 주면 코스부터 예약까지 맡아 줄게.', q:ASK('오늘 저녁 포항 코스 짜 줘','기차 타기 전 3시간 알차게 놀래')},
-  {pre:1,re:/너 (누구|뭐야)|넌 누구|뭘 할 수|뭐 할 수|할 수 있는|기능|어떻게 써|사용법/, a:()=>'나는 포항 여행 비서 포캣이야.<br>· 남는 시간에 맞춰 코스 짜기<br>· 식당·택시·쏘카·숙소 예약 (하나씩 승인받고 진행)<br>· 비 오면 실내로, 다른 식당으로 같은 변경<br>뭐부터 맡겨 볼래?', q:ASK('오늘 저녁 포항 코스 짜 줘','4명이서 대게 먹을 저녁 예약해 줘')},
-  {re:/날씨|기온|춥|더워|덥|바람/, a:()=>'실시간 날씨는 아직 못 봐서, 기상청 앱으로 한 번 확인해 줘. 포항은 바닷바람이 세서 저녁엔 겉옷 하나 챙기는 게 좋아. 비 소식이 있으면 실내 코스로 바꿔 줄게.', q:ASK('비 오면 실내로 바꿔 줘','오늘 저녁 포항 코스 짜 줘')},
-  {re:/버스|지하철|교통|어떻게 가|가는 법|이동|택시 (타|불러)|ktx|srt|공항/i, a:()=>'포항 시내는 택시가 제일 편해. 기본요금 4,800원쯤이고, 코스를 짜면 구간마다 걸어갈지 택시 탈지와 예상 요금을 같이 알려 줄게. 포항역(KTX)에서 영일대까지는 택시로 20분 정도야.', q:ASK('포항역에서 출발하는 코스 짜 줘','오늘 저녁 포항 코스 짜 줘')},
-  {re:/한국어|말 (어떻게|뭐라)|영어|외국인|번역|english/i, a:()=>'식당에서 바로 쓰는 말 몇 개 알려 줄게.<br>· 몇 명이에요 → "네 명이요" (ne myeong-iyo)<br>· 이거 주세요 → "igeo juseyo"<br>· 계산해 주세요 → "gyesan-hae juseyo"<br>예약 전화는 포캣이 대신 걸어 줄게.'},
-  {re:/사진|포토|인스타|감성|야경/, a:()=>'사진이라면 스페이스워크(밤 조명), 영일대 해상누각, 구룡포 일본인가옥거리가 좋아. 저녁 코스로 묶어 줄까?', q:ASK('스페이스워크 꼭 넣어서 저녁 코스 짜 줘','오늘 저녁 포항 코스 짜 줘')},
-  {re:/혼자|혼밥|1인/, a:()=>'혼자여도 괜찮아. 1인 식사가 편한 곳 위주로 짜 줄게. 언제 시간이 돼?', q:ASK('혼자 오늘 저녁 코스 짜 줘','혼자 기차 타기 전 3시간')},
-  {re:/아이|애기|아기|가족|부모님|어르신/, a:()=>'가족 여행이면 걷는 거리가 짧고 쉬어 갈 곳이 있는 코스가 좋아. "느긋하게"라고 말해 주면 장소 수를 줄여서 짜 줄게.', q:ASK('느긋하게 오늘 저녁 코스 짜 줘','내일 하루 느긋하게')},
-  {re:/얼마|가격|비용|돈|예산/, a:()=>'코스를 짜면 택시비 예상값을 구간마다 보여 줘. 식당 가격은 가게마다 달라서 지도 링크에서 확인해 줘. 포캣 패스 혜택이 있는 곳은 따로 표시해 둘게.'},
-  {pre:1,re:/서울|부산|경주|대구|제주|비행기|항공|기차표|ktx 예매|표 (끊|예매)/i, a:()=>'그건 아직 내가 못 해. 지금은 포항 안에서 코스 짜기랑 식당·택시·숙소 예약을 도와줄 수 있어.', q:ASK('오늘 저녁 포항 코스 짜 줘','숙소도 잡아 줘')},
-  {pre:1,re:/피곤|힘들|지쳤|졸려/, a:()=>'오늘 고생 많았어. 그럼 많이 걷지 않게 느긋한 저녁 코스로 짜 줄까?', q:ASK('느긋하게 오늘 저녁 코스 짜 줘','괜찮아')},
-  {re:/^(응|ㅇㅇ|좋아|오케이|ok|그래)$/i, a:()=>'좋아! 무엇을 맡길지 말해 줘.'},
-  {re:/^(아니|괜찮아|됐어|ㄴㄴ)$/, a:()=>'알겠어. 필요하면 언제든 불러 줘!'},
+  {pre:1,re:/^(안녕|하이|hi|hello|ㅎㅇ|반가)/i, a:()=>`안녕하세요, 포캣이에요. ${EVENT.name} 일정 사이 남는 시간만 알려 주시면 코스부터 예약까지 맡아 드릴게요.`, q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','점심시간에 행사장 근처 맛집 가고 싶어')},
+  {pre:1,re:/너 (누구|뭐야)|넌 누구|뭘 할 수|뭐 할 수|할 수 있는|기능|어떻게 써|사용법/, a:()=>'저는 행사 참가자를 위한 포항 여행 비서 포캣이에요.<br>· 세션 끝난 저녁, 점심시간, 기차 타기 전처럼 남는 시간에 맞춰 코스 짜기<br>· 식당·택시·쏘카·숙소 예약 (하나씩 승인받고 진행해요)<br>· 비 오면 실내로, 다른 식당으로 같은 변경<br>무엇부터 맡겨 보시겠어요?', q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','동료 4명이랑 대게 회식 예약해 줘')},
+  {re:/세션|발표|행사 (일정|시간)|부스|등록|명찰|주최/, a:()=>'행사 일정과 등록은 주최 측 안내를 확인해 주세요. 대신 세션이 끝나는 시간만 알려 주시면 그 뒤로 딱 맞는 코스를 짜 드릴게요.', q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','점심시간에 행사장 근처 맛집 가고 싶어')},
+  {re:/회식|단체|동료|팀원|일행|거래처|손님 (모시|접대)/, a:()=>'동료분들과 함께라면 인원만 알려 주세요. 단체 자리가 있는 식당 위주로 코스를 짜고 예약까지 맡아 드릴게요.', q:ASK('동료 4명이랑 대게 회식 예약해 줘','6명이서 고기 회식 예약해 줘')},
+  {re:/영수증|법인카드|정산|출장비/, a:()=>'결제는 가게에서 직접 하시니까, 영수증도 그 자리에서 받으시면 돼요. 정산에 필요한 사항은 소속 기관 규정을 확인해 주세요.'},
+  {re:/날씨|기온|춥|더워|덥|바람/, a:()=>'실시간 날씨는 아직 볼 수 없어서, 기상청 앱으로 한 번 확인해 주세요. 포항은 바닷바람이 세서 저녁엔 겉옷을 챙기시는 게 좋아요. 비 소식이 있으면 실내 코스로 바꿔 드릴게요.', q:ASK('비 오면 실내로 바꿔 줘','오늘 세션 끝나고 저녁 코스 짜 줘')},
+  {re:/버스|지하철|교통|어떻게 가|가는 법|이동|택시 (타|불러)|ktx|srt|공항/i, a:()=>'포항 시내는 택시가 가장 편해요. 기본요금은 4,800원 정도이고, 코스를 짜면 구간마다 걸어갈지 택시를 탈지와 예상 요금을 함께 알려 드려요. 포항역(KTX)에서 행사장까지는 택시로 20분 정도예요.', q:ASK('폐막하고 기차 타기 전 3시간 놀래','오늘 세션 끝나고 저녁 코스 짜 줘')},
+  {re:/한국어|말 (어떻게|뭐라)|영어|외국인|번역|english/i, a:()=>'식당에서 바로 쓰는 말 몇 가지 알려 드릴게요.<br>· 몇 명이에요 → "네 명이요" (ne myeong-iyo)<br>· 이거 주세요 → "igeo juseyo"<br>· 계산해 주세요 → "gyesan-hae juseyo"<br>예약 전화는 포캣이 대신 걸어 드릴게요.'},
+  {re:/사진|포토|인스타|감성|야경/, a:()=>'사진이라면 스페이스워크(밤 조명), 영일대 해상누각, 구룡포 일본인가옥거리가 좋아요. 저녁 코스로 묶어 드릴까요?', q:ASK('스페이스워크 꼭 넣어서 저녁 코스 짜 줘','오늘 세션 끝나고 저녁 코스 짜 줘')},
+  {re:/혼자|혼밥|1인/, a:()=>'혼자 오셨어도 괜찮아요. 1인 식사가 편한 곳 위주로 짜 드릴게요. 언제 시간이 되세요?', q:ASK('혼자 오늘 저녁 코스 짜 줘','혼자 기차 타기 전 3시간')},
+  {re:/아이|애기|아기|가족|부모님|어르신/, a:()=>'가족과 함께라면 걷는 거리가 짧고 쉬어 갈 곳이 있는 코스가 좋아요. "느긋하게"라고 말씀해 주시면 장소 수를 줄여서 짜 드릴게요.', q:ASK('느긋하게 오늘 저녁 코스 짜 줘','내일 하루 느긋하게')},
+  {re:/얼마|가격|비용|돈|예산/, a:()=>'코스를 짜면 구간마다 택시비 예상값을 보여 드려요. 식당 가격은 가게마다 달라서 지도 링크에서 확인해 주세요. 포캣 패스 혜택이 있는 곳은 따로 표시해 둘게요.'},
+  {pre:1,re:/서울|부산|경주|대구|제주|비행기|항공|기차표|ktx 예매|표 (끊|예매)/i, a:()=>'죄송해요, 그건 아직 제가 도와드릴 수 없어요. 지금은 포항 안에서 코스 짜기와 식당·택시·숙소 예약을 도와드릴 수 있어요.', q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','숙소도 잡아 줘')},
+  {pre:1,re:/피곤|힘들|지쳤|졸려/, a:()=>'오늘 행사 일정 소화하시느라 고생 많으셨어요. 많이 걷지 않는 느긋한 저녁 코스로 짜 드릴까요?', q:ASK('느긋하게 오늘 저녁 코스 짜 줘','괜찮아')},
+  {re:/^(응|ㅇㅇ|좋아|오케이|ok|그래|네|넵)$/i, a:()=>'좋아요! 무엇을 맡기실지 말씀해 주세요.'},
+  {re:/^(아니|괜찮아|됐어|ㄴㄴ|아니요|괜찮아요)$/, a:()=>'알겠어요. 필요하시면 언제든 불러 주세요!'},
 ];
 function faq(t,pre){ for(const f of FAQ) if((!pre||f.pre)&&f.re.test(t)) return {a:f.a(),q:f.q}; return null; }
 async function request(t){
@@ -787,11 +797,11 @@ async function request(t){
   if(!u.ai&&!S.seq.length){ const f=faq(t,true); if(f){ await say(f.a); if(f.q) quick(f.q); else nextQuick(); return; } }
   if(u.ai&&['info','chat','out_of_scope'].includes(u.intent)){ await say(esc(u.reply)); nextQuick(); return; }
   if(u.reset){ resetAll(); return; }
-  if(u.thanks){ await say(u.reply?esc(u.reply):rnd(['헤헤, 언제든 불러 줘','별말씀을! 즐거운 여행 돼'])); nextQuick(); return; }
+  if(u.thanks){ await say(u.reply?esc(u.reply):rnd(['천만에요, 언제든 불러 주세요.','별말씀을요! 남은 행사 일정도 잘 마치세요.'])); nextQuick(); return; }
   if(u.quiz){ quiz(); return; }
   if(u.hotel){ hotel(); return; }
   const had=S.seq.length>0, ch=[];
-  if(u.when&&u.when!==S.when){ setWhen(u.when); if(had) ch.push(u.when==='eve'?'오늘 저녁으로':u.when==='day'?'내일 하루로':'지금부터 3시간으로'); }
+  if(u.when&&u.when!==S.when){ setWhen(u.when); if(had) ch.push({eve:'오늘 저녁으로',day:'내일 하루로',lunch:'점심시간으로',now:'지금부터 3시간으로'}[u.when]); }
   if(u.start&&u.start!==S.start){ S.start=u.start; if(had) ch.push(`${STARTS[u.start].name} 출발로`); }
   if(u.people&&u.people!==S.people){ S.people=u.people; if(had) ch.push(`${u.people}명으로`); }
   if(u.dish&&u.dish!==S.dish){ S.dish=u.dish; if(had&&!u.food) ch.push(`${u.dish} 먹을 수 있게`); }
@@ -806,24 +816,24 @@ async function request(t){
   if(u.otherFood&&had){ S.seq.filter(x=>x.v.kind==='food').forEach(x=>S.ex.add(x.v.id)); ch.push('다른 식당으로'); }
   else if(u.other&&had&&!ch.length){ S.seq.forEach(x=>{ if(x.v.kind!=='food') S.ex.add(x.v.id); }); ch.push('다른 곳들로'); }
   if(u.book) S.wantBook=true;
-  if(had&&ch.length){ await say(`좋아, ${ch.join(', ')} 다시 짤게.`); await makePlan(); return; }
+  if(had&&ch.length){ await say(`네, ${ch.join(', ')} 다시 짤게요.`); await makePlan(); return; }
   if(had&&u.book){ approvals(); return; }
   const got=['when','start','people','food','dish','rain','sea','must','book','plan','pace','bar','cafe','untilH'].some(k=>u[k]!==undefined);
   if(!had&&got){ await flow(); return; }
   if(u.ai&&u.reply){ await say(esc(u.reply)); nextQuick(); return; }
   const pending=!had&&S.flowing;
   const f=faq(t); if(f){ await say(f.a); if(pending) await flow(); else if(f.q) quick(f.q); else nextQuick(); return; }
-  await say(rnd([`음, "${esc(t.slice(0,20))}${t.length>20?'…':''}"는 내가 아직 잘 모르겠어.`,'그건 아직 내가 잘 못 알아들었어.'])+(pending?'':' 대신 이런 건 바로 할 수 있어.<br>· "오늘 저녁 코스 짜 줘"<br>· "4명 대게집 예약해 줘"<br>· "비 오면 실내로 바꿔 줘"<br>· "9시까지 끝내 줘"'));
+  await say(rnd([`죄송해요, "${esc(t.slice(0,20))}${t.length>20?'…':''}"는 제가 아직 잘 모르겠어요.`,'죄송해요, 그건 제가 잘 못 알아들었어요.'])+(pending?'':' 대신 이런 건 바로 할 수 있어요.<br>· "세션 끝나고 저녁 코스 짜 줘"<br>· "동료 4명 대게집 예약해 줘"<br>· "비 오면 실내로 바꿔 줘"<br>· "9시까지 끝내 줘"'));
   if(pending) await flow(); else nextQuick();
 }
 // 코스에 꼭 필요한 정보만 물어보기
 async function flow(){
   S.flowing=true;
-  if(!S.when){ await say(S.food==='seafood'&&S.people?`${S.people}명이서 해산물 좋지! 언제 갈 거야?`:'좋아! 언제 시간이 돼?');
-    quick([{label:'오늘 저녁 18–22시',fn:()=>{me('오늘 저녁');setWhen('eve');flow();}},{label:'지금부터 3시간',fn:()=>{me('지금부터 3시간');setWhen('now');flow();}},{label:'내일 하루',fn:()=>{me('내일 하루');setWhen('day');flow();}}]); return; }
-  if(!S.start){ await say('어디서 출발할까?');
+  if(!S.when){ await say(S.food==='seafood'&&S.people?`${S.people}분이서 해산물, 좋아요! 언제 시간이 되세요?`:'좋아요! 언제 시간이 되세요?');
+    quick([{label:'세션 끝나고 18–22시',fn:()=>{me('세션 끝나고 저녁');setWhen('eve');flow();}},{label:'점심시간 12:00–13:30',fn:()=>{me('점심시간');setWhen('lunch');flow();}},{label:'지금부터 3시간',fn:()=>{me('지금부터 3시간');setWhen('now');flow();}},{label:'내일 하루 (자유 일정)',fn:()=>{me('내일 하루');setWhen('day');flow();}}]); return; }
+  if(!S.start){ await say('어디서 출발하세요?');
     quick(Object.entries(STARTS).map(([k,p])=>({label:p.name,fn:()=>{me(p.name);S.start=k;flow();}}))); return; }
-  if(!S.people){ await say('몇 명이서 다녀? 식당 자리 잡을 때 필요해.');
+  if(!S.people){ await say('몇 분이서 다니세요? 식당 자리를 잡을 때 필요해요.');
     quick([['혼자',1],['2명',2],['3명',3],['4명',4],['5명 이상',5]].map(([l,n])=>({label:l,fn:()=>{me(l);S.people=n;flow();}}))); return; }
   await makePlan();
 }
@@ -831,27 +841,27 @@ function setWhen(w){
   S.when=w; S.dayTrip=w==='day';
   if(w==='now'){ const n=new Date(); let f=Math.ceil((n.getHours()*60+n.getMinutes())/10)*10;
     if(f>=1260||f<480){ S.from=600; S.until=780; S.dayTrip=true; S.late=true; } else { S.from=f; S.until=Math.min(f+180,1380); S.late=false; } }
-  else if(w==='eve'){ S.from=1080; S.until=1320; } else { S.from=600; S.until=1080; }
+  else if(w==='eve'){ S.from=1080; S.until=1320; } else if(w==='lunch'){ S.from=720; S.until=810; } else { S.from=600; S.until=1080; }
 }
-function resetAll(){ Object.assign(S,{flowing:false,type:null,pace:'calm',people:null,when:null,start:null,food:null,dish:null,sea:false,must:null,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],wantBook:false}); status('무엇이든 맡겨 줘'); welcome(); }
+function resetAll(){ Object.assign(S,{flowing:false,type:null,pace:'calm',people:null,when:null,start:null,food:null,dish:null,sea:false,must:null,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],wantBook:false}); status('무엇이든 맡겨 주세요'); welcome(); }
 
 // ---------- 코스 ----------
-const WHEN_LABEL=()=>S.late?'내일 오전':S.dayTrip?'내일 하루':S.when==='eve'?'오늘 저녁':'지금부터';
+const WHEN_LABEL=()=>S.late?'내일 오전':S.dayTrip?'내일 하루':S.when==='eve'?'오늘 저녁':S.when==='lunch'?'오늘 점심':'지금부터';
 async function makePlan(){
   S.flowing=false; S.busy=true; quick([]);
-  if(S.late) await say('지금은 늦은 시간이라 <b>내일 오전 10시부터 3시간</b> 기준으로 짤게.');
+  if(S.late) await say('지금은 늦은 시간이라 <b>내일 오전 10시부터 3시간</b> 기준으로 짤게요.');
   status('동선이랑 영업시간 확인하는 중',true); await sleep(1100);
-  S.seq=plan({type:S.type,pace:S.pace,people:S.people||1,from:S.from,until:S.until,start:STARTS[S.start],dayTrip:S.dayTrip,food:S.food,dish:S.dish,sea:S.sea,must:S.must,rain:S.rain,bar:S.bar,cafe:S.cafe,ex:S.ex});
-  S.books=[]; status('무엇이든 맡겨 줘'); S.busy=false;
-  if(!S.seq.length){ await say('이 조건으로는 시간 안에 갈 수 있는 곳을 못 찾았어. 시간을 늘리거나 조건을 바꿔 볼래?'); nextQuick(); return; }
+  S.seq=plan({type:S.type,pace:S.pace,people:S.people||1,from:S.from,until:S.until,start:STARTS[S.start],dayTrip:S.dayTrip,maxMove:S.when==='lunch'?12:0,food:S.food,dish:S.dish,sea:S.sea,must:S.must,rain:S.rain,bar:S.bar,cafe:S.cafe,ex:S.ex});
+  S.books=[]; status('무엇이든 맡겨 주세요'); S.busy=false;
+  if(!S.seq.length){ await say('이 조건으로는 시간 안에 갈 수 있는 곳을 찾지 못했어요. 시간을 늘리거나 조건을 바꿔 보시겠어요?'); nextQuick(); return; }
   addLog(`${WHEN_LABEL()} 코스를 짰어요 (${S.seq.length}곳)`); document.getElementById('tdot').classList.add('on');
   const why=[]; why.push(S.type?`<b>${TYPES[S.type].name}</b> 취향`:'여러 취향을 골고루'); if(S.rain) why.push('비 와도 괜찮은 실내 위주'); if(S.dish) why.push(`${S.dish} 식사`); else if(S.food) why.push(S.food==='meat'?'고기 식사':'해산물 식사');
-  await say(`${why.join(', ')}로 <b>${hm(S.until)}</b> 전에 끝나게 짰어.`);
+  await say(`${why.join(', ')}로 <b>${hm(S.until)}</b> 전에 끝나게 짰어요.`);
   const c=card(itin()); c.querySelector('.open').onclick=()=>sheet();
   const it=bookItems();
   if(S.wantBook&&it.length){ S.wantBook=false; await approvals(); return; }
-  if(it.length) await say(`예약이 필요한 곳이 <b>${it.length}개</b> 있어. 하나씩 확인받고 진행할게.`);
-  if(!S.type) await say('취향을 알려 주면 더 딱 맞게 짤 수 있어. 질문은 딱 두 개야.',300);
+  if(it.length) await say(`예약이 필요한 곳이 <b>${it.length}개</b> 있어요. 하나씩 확인받고 진행할게요.`);
+  if(!S.type) await say('취향을 알려 주시면 더 잘 맞게 짤 수 있어요. 질문은 딱 두 개예요.',300);
   nextQuick();
 }
 function nextQuick(){
@@ -907,17 +917,17 @@ function bookItems(){
 }
 async function approvals(list){
   const it=(list||bookItems()).filter(x=>!S.books.find(b=>b.key===x.key));
-  if(!it.length){ await say(S.books.length?'맡길 예약은 다 처리했어!':'이 코스는 예약할 게 없어. 그냥 출발하면 돼!'); nextQuick(); return; }
+  if(!it.length){ await say(S.books.length?'맡기신 예약은 모두 처리했어요!':'이 코스는 예약할 곳이 없어요. 바로 출발하시면 돼요!'); nextQuick(); return; }
   S.busy=true; quick([]);
-  await say(`예약 ${it.length}건, 하나씩 확인받을게. <b>승인하기 전에는 아무것도 하지 않아.</b>`);
+  await say(`예약 ${it.length}건, 하나씩 확인받을게요. <b>승인하시기 전에는 아무것도 하지 않아요.</b>`);
   for(const x of it){
     const ok=await approve(x);
     if(!ok){ S.books.push({key:x.key,title:x.title,state:'거부'}); addLog(`${x.title} — 거부했어요`); continue; }
     await work(x);
   }
-  S.busy=false; status('무엇이든 맡겨 줘');
+  S.busy=false; status('무엇이든 맡겨 주세요');
   const done=S.books.filter(b=>b.state==='완료').length;
-  if(done) await say(`다 됐어! 예약 <b>${done}건</b> 완료. 내 여행 탭에서 언제든 다시 볼 수 있어.`);
+  if(done) await say(`모두 끝났어요! 예약 <b>${done}건</b>을 완료했어요. 내 여행 탭에서 언제든 다시 보실 수 있어요.`);
   document.getElementById('tdot').classList.add('on'); nextQuick();
 }
 function approve(x){
@@ -958,8 +968,8 @@ let toastT; function toast(title,sub){ const el=document.getElementById('toast')
   el.classList.add('on'); if(navigator.vibrate&&navigator.userActivation&&navigator.userActivation.hasBeenActive) try{navigator.vibrate(12);}catch(e){} clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),2800); el.onclick=()=>{ el.classList.remove('on'); go('trip'); }; }
 async function hotel(){
   const H=[{name:'라한호텔 포항',m:'영일대 해변 앞 · 바다 전망'},{name:'포항 스테이호텔',m:'행사장 옆 · 원도심 가까움'}];
-  await say('오늘 밤 묵을 곳 두 군데 찾았어. 어디로 잡아 줄까? 빈방과 요금은 제휴 후 실시간으로 보여 줄 거야.');
-  quick(H.map(h=>({label:h.name,fn:()=>{ me(h.name); approvals([{key:'hotel-'+h.name,k:'hotel',name:h.name,title:`숙소 예약 · ${h.name}`,what:`오늘 밤 ${h.name} 1박을 예약하려고 해요`,rows:[['위치',h.m],['결제','체크인할 때 직접']],time:0}]); }})).concat([{label:'괜찮아',fn:()=>{me('괜찮아');say('알겠어!').then(nextQuick);}}]));
+  await say('오늘 밤 묵으실 곳을 두 군데 찾았어요. 어디로 잡아 드릴까요? 빈방과 요금은 제휴 후 실시간으로 보여 드릴 예정이에요.');
+  quick(H.map(h=>({label:h.name,fn:()=>{ me(h.name); approvals([{key:'hotel-'+h.name,k:'hotel',name:h.name,title:`숙소 예약 · ${h.name}`,what:`오늘 밤 ${h.name} 1박을 예약하려고 해요`,rows:[['위치',h.m],['결제','체크인할 때 직접']],time:0}]); }})).concat([{label:'괜찮아',fn:()=>{me('괜찮아');say('알겠어요!').then(nextQuick);}}]));
 }
 
 // ---------- 취향 진단 (2문항) ----------
@@ -974,15 +984,15 @@ async function quiz(){
   const sc={}; sc[ans[0]]=(sc[ans[0]]||0)+2; sc[ans[1]]=(sc[ans[1]]||0)+1;
   S.type=Object.keys(sc).sort((a,b)=>sc[b]-sc[a])[0]; const T=TYPES[S.type];
   addLog(`여행 취향: ${T.name}`);
-  card(`<div class="typec"><small>너의 여행 취향</small><div class="em">${T.em}</div><h3>${T.name}</h3><p>${T.line}</p><div class="kw">${T.kw.map(k=>`<span>${k}</span>`).join('')}</div></div>`);
-  if(S.seq.length){ await say(`<b>${T.name}</b>에 맞게 코스를 다시 짤게.`); await makePlan(); }
-  else { await say(`<b>${T.name}</b>이구나! 이제 어떤 여행을 맡길래?`); nextQuick(); }
+  card(`<div class="typec"><small>나의 여행 취향</small><div class="em">${T.em}</div><h3>${T.name}</h3><p>${T.line}</p><div class="kw">${T.kw.map(k=>`<span>${k}</span>`).join('')}</div></div>`);
+  if(S.seq.length){ await say(`<b>${T.name}</b>에 맞게 코스를 다시 짤게요.`); await makePlan(); }
+  else { await say(`<b>${T.name}</b>이시네요! 이제 어떤 일정을 맡기시겠어요?`); nextQuick(); }
 }
 
 // ---------- 내 여행 탭 ----------
 function renderTrip(){
   const el=document.createElement('section'); el.className='page';
-  if(!S.seq.length&&!S.log.length){ el.innerHTML=`<div class="empty">${avatar('lg')}<h3>아직 여행 계획이 없어</h3><p>대화에서 맡기면 일정과 예약이 여기에 모여.</p><button class="pri" id="tgo">포캣에게 맡기러 가기</button></div>`;
+  if(!S.seq.length&&!S.log.length){ el.innerHTML=`<div class="empty">${avatar('lg')}<h3>아직 여행 계획이 없어요</h3><p>대화에서 맡기시면 일정과 예약이 여기에 모여요.</p><button class="pri" id="tgo">포캣에게 맡기러 가기</button></div>`;
     viewEl.appendChild(el); el.querySelector('#tgo').onclick=()=>go('chat'); return; }
   let h='<h2 class="pg-t">내 여행</h2>';
   if(S.seq.length){ const end=S.seq[S.seq.length-1].dep;
@@ -1005,11 +1015,13 @@ function renderIdeas(){
   if(S.seq.length&&bookItems().some(x=>!S.books.find(b=>b.key===x.key))) I.push({ic:'📝',t:'승인을 기다리는 예약이 있어요',d:'식당·택시 예약을 하나씩 확인하고 맡겨 주세요',say:'예약 진행해 줘'});
   if(S.seq.length&&!S.rain) I.push({ic:'☔',t:'비가 오면 실내 코스로 바꿔 둘까요?',d:'지금 일정에서 바깥 장소만 실내로 바꿔요',say:'비 오면 실내로 바꿔 줘'});
   if(S.seq.length&&!S.books.find(b=>b.key.startsWith('hotel'))) I.push({ic:'🏨',t:'오늘 밤 숙소도 잡아 둘까요?',d:'코스 끝나는 곳 가까운 숙소로',say:'숙소도 잡아 줘'});
-  I.push({ic:'🚉',t:'기차 타기 전 3시간 코스',d:'포항역에서 출발해 시간 안에 돌아와요',say:'기차 타기 전 3시간 알차게 놀래'});
-  I.push({ic:'🦀',t:'4명이서 대게 저녁',d:'대게집 예약까지 한 번에',say:'4명이서 대게 먹을 저녁 예약해 줘'});
-  I.push({ic:'🌊',t:'내일 하루 호미곶 바다 코스',d:'해 뜨는 곳까지, 쏘카 타고',say:'내일 하루 호미곶 바다 보러 가고 싶어'});
+  I.push({ic:'🌙',t:'오늘 세션 끝나고 저녁 코스',d:'행사장에서 출발해 22시 전에 끝나요',say:'오늘 세션 끝나고 저녁 코스 짜 줘'});
+  I.push({ic:'🦀',t:'동료와 대게 회식',d:'단체 자리 있는 대게집 예약까지 한 번에',say:'동료 4명이랑 대게 회식 예약해 줘'});
+  I.push({ic:'🍱',t:'점심시간 행사장 근처 맛집',d:'1시간 반 안에 다녀올 수 있는 곳만',say:'점심시간에 행사장 근처 맛집 가고 싶어'});
+  I.push({ic:'🚉',t:'폐막 후 기차 타기 전 3시간',d:'포항역까지 시간 맞춰 돌아와요',say:'폐막하고 기차 타기 전 3시간 놀래'});
+  I.push({ic:'🌊',t:'자유 일정 날 호미곶 바다 코스',d:'해 뜨는 곳까지, 쏘카 타고',say:'내일 하루 호미곶 바다 보러 가고 싶어'});
   const el=document.createElement('section'); el.className='page';
-  el.innerHTML=`<h2 class="pg-t">아이디어</h2><p class="pg-s">포캣이 먼저 제안하는 일이에요. 누르면 바로 맡길 수 있어요.</p>
+  el.innerHTML=`<h2 class="pg-t">아이디어</h2><p class="pg-s">행사 일정에 맞춰 포캣이 먼저 제안하는 일이에요. 누르면 바로 맡길 수 있어요.</p>
     <div class="ideas">${I.map((x,i)=>`<button data-i="${i}"><span class="ic">${x.ic}</span><span><b>${x.t}</b><small>${x.d}</small></span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}</div>`;
   viewEl.appendChild(el);
   el.querySelectorAll('.ideas button').forEach(b=>b.onclick=()=>{ const x=I[+b.dataset.i]; if(S.busy) return; if(x.fn) x.fn(); else { go('chat'); request(x.say); } });
