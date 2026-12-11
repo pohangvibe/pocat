@@ -1,0 +1,12 @@
+# 포캣 AI 중간 서버 (Cloudflare Workers)
+# API 키는 이 파일에 쓰지 않는다. `npx wrangler secret put ANTHROPIC_API_KEY` 로 따로 저장한다.
+name = "pocat-ai"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# 사용할 Claude 모델. 짧은 문장 이해에는 Haiku 5.5로 충분하고 가장 저렴하다. 더 정확하게 하려면 "claude-opus-5-5".
+MODEL = "claude-haiku-5-5"
+# 이 주소에서 온 요청만 받는다 (쉼표로 구분)
+ALLOWED_ORIGINS = "https://pohangvibe.github.io,http://localhost:8766"
