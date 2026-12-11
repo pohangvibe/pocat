@@ -298,3 +298,14 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .namec input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-family:inherit}
 .namec small{display:block;font-size:12px;color:var(--mute);margin-top:8px}
 .namec.join{border:0;padding:0;margin-top:18px;width:100%;max-width:320px;background:none}
+
+/* 취향 진단 5문항 */
+.qn{font-size:11.5px;font-weight:700;color:var(--acc);letter-spacing:.02em}
+.qk.big{display:grid;grid-template-columns:28px 1fr;column-gap:10px;row-gap:1px}
+.qk.big>span{grid-row:span 2;font-size:20px;align-self:center}
+.qk.big b{font-size:14.5px;font-weight:600}
+.qk.big small{font-size:12px;color:var(--sub);font-weight:400}
+.typec .sty{display:inline-block;font-size:12.5px;font-weight:700;color:var(--acc-ink);background:var(--acc-soft);border-radius:99px;padding:3px 10px;margin-top:6px}
+.typec .tw{font-size:13px;color:var(--sub);margin-top:12px;line-height:1.5}
+.tfit{text-align:left;background:var(--soft);border-radius:14px;padding:12px 14px;margin-top:14px;font-size:13.5px;line-height:1.75}
+.tfit b{display:block;font-size:12.5px;color:var(--sub);margin-bottom:2px}

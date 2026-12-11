@@ -320,6 +320,17 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .namec small{display:block;font-size:12px;color:var(--mute);margin-top:8px}
 .namec.join{border:0;padding:0;margin-top:18px;width:100%;max-width:320px;background:none}
 
+/* 취향 진단 5문항 */
+.qn{font-size:11.5px;font-weight:700;color:var(--acc);letter-spacing:.02em}
+.qk.big{display:grid;grid-template-columns:28px 1fr;column-gap:10px;row-gap:1px}
+.qk.big>span{grid-row:span 2;font-size:20px;align-self:center}
+.qk.big b{font-size:14.5px;font-weight:600}
+.qk.big small{font-size:12px;color:var(--sub);font-weight:400}
+.typec .sty{display:inline-block;font-size:12.5px;font-weight:700;color:var(--acc-ink);background:var(--acc-soft);border-radius:99px;padding:3px 10px;margin-top:6px}
+.typec .tw{font-size:13px;color:var(--sub);margin-top:12px;line-height:1.5}
+.tfit{text-align:left;background:var(--soft);border-radius:14px;padding:12px 14px;margin-top:14px;font-size:13.5px;line-height:1.75}
+.tfit b{display:block;font-size:12.5px;color:var(--sub);margin-bottom:2px}
+
 </style>
 </head>
 <body>
@@ -552,18 +563,25 @@ const won=n=>`${(Math.round(n/100)*100).toLocaleString('ko-KR')}원`;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 
-// ---------- 여행 유형 (취향 테스트) ----------
-// v=[바다, 맛, 이야기, 자연] 장소 점수와 곱해 추천 점수를 매김
+// ---------- 여행 취향 (5문항, 기존 Pohang Vibe 테스트 구조를 따름) ----------
+// Q1 관심사 → 결과 유형(장소 점수 가중치) / Q2 여행 방식 → 속도·체험·걷기 / Q3 기억에 남는 순간 → 풍경·이야기·발견·고요
+// Q4 먹고 싶은 것 → 식당 종류·카페 / Q5 행사 끝난 저녁 마무리 → 술집·야경·일찍 마무리
+// 장소 점수 v=[바다, 맛, 이야기, 자연]에 유형 가중치 w를 곱하고, 나머지 답은 score()에서 직접 더하거나 뺀다.
 const TYPES={
-  recharger:{em:'🌊',name:'바다 힐링형',line:'바쁜 일정은 끝, 이제 나를 충전할 시간.',w:[3,0,0,3],kw:['탁 트인 바다','조용한 산책','여유']},
-  foodie:{em:'🍜',name:'로컬 미식형',line:'도시의 진짜 매력은 맛에서 시작된다.',w:[1,3,0,0],kw:['현지 맛집','시장 골목','오늘의 한 끼']},
-  innovator:{em:'💡',name:'지식 탐구형',line:'여행지에서도 새로운 발견은 계속된다.',w:[0,0,3,1],kw:['도시의 이야기','전시와 체험','새로운 발견']},
-  collector:{em:'📸',name:'감성 수집형',line:'특별한 순간을 나만의 컬렉션으로.',w:[2,0,2,1],kw:['감성 스폿','야경','인생 사진']}
+  coastal:{em:'🌊',name:'바다 힐링형',line:'일정이 끝나면 바다를 보며 숨을 돌리는 사람',w:[3,0.6,0.6,1.2],why:'포항은 바다가 도심 바로 옆이라, 세션이 끝나고 30분이면 바닷가에 닿아요.'},
+  taste:{em:'🍜',name:'로컬 미식형',line:'그 도시의 진짜 맛을 찾아다니는 사람',w:[0.4,3,1,0],why:'포항은 해산물의 도시예요. 죽도시장 물회와 대게는 꼭 맛보세요.'},
+  story:{em:'🏛',name:'이야기 탐험형',line:'장소에 담긴 이야기를 알 때 즐거운 사람',w:[0.5,0.6,3,0.5],why:'철강 도시의 역사, 드라마 촬영지, 오래된 골목까지 포항엔 이야기가 많아요.'},
+  nature:{em:'🌿',name:'자연 산책형',line:'초록과 바람 속에서 머리를 비우는 사람',w:[1.2,0,0.6,3],why:'폐철길을 숲으로 바꾼 철길숲처럼, 도심 안에서도 걷기 좋은 길이 많아요.'}
 };
+const STYLE={walk:'골목 산책파',hands:'직접 체험파',landmarks:'명소 정복파',slow:'느긋한 여유파'};
 const Q=[
-  {k:'t1',q:'여행에서 제일 설레는 순간은 언제예요?',o:[['🌊','탁 트인 바다를 볼 때','recharger'],['🍜','현지 맛집에서 첫입 먹을 때','foodie'],['💡','몰랐던 이야기를 알게 될 때','innovator'],['📸','인생 사진을 건졌을 때','collector']]},
-  {k:'t2',q:'행사가 끝난 첫 저녁, 어떻게 보내고 싶으세요?',o:[['🚶','바닷가를 천천히 걷기','recharger'],['🐟','시장 골목부터 가기','foodie'],['🏛','그 도시만의 명소 찾기','innovator'],['☕','분위기 좋은 카페 찾기','collector']]}
+  {k:'type',q:'포항에서 가장 해 보고 싶은 건 뭐예요?',o:[['🌊','바다 보기','바다와 해안 풍경','coastal'],['🍲','현지 음식 먹기','시장과 지역 음식','taste'],['🏛','이야기 있는 곳 가기','역사와 지역 이야기','story'],['🌿','자연 즐기기','숲길과 탁 트인 풍경','nature']]},
+  {k:'style',q:'여행지에서는 보통 어떻게 다니세요?',o:[['🚶','걸으면서 구석구석','골목을 걸어 다니는 게 좋아요','walk'],['🎨','직접 해 보기','보는 것보다 해 보는 게 좋아요','hands'],['📸','명소 여러 곳','짧게라도 많이 보고 싶어요','landmarks'],['☕','한 곳에서 오래','적게 가도 여유 있게','slow']]},
+  {k:'value',q:'여행이 기억에 남는 건 언제예요?',o:[['🌅','멋진 풍경을 볼 때','잊지 못할 장면','view'],['📖','이야기를 알게 될 때','장소에 담긴 사연','story'],['✨','뜻밖의 발견','계획에 없던 곳','discovery'],['🍃','조용히 쉴 때','혼자만의 시간','peace']]},
+  {k:'eat',q:'포항에서 뭘 먹어 보고 싶으세요?',o:[['🐟','신선한 해산물','동해에서 바로 온 것','seafood'],['🍢','시장 먹거리','현지 사람들이 먹는 곳','market'],['☕','바다 보이는 카페','오션뷰 커피 한 잔','oceancafe'],['🍚','익숙하고 편한 음식','부담 없는 한 끼','familiar']]},
+  {k:'night',q:'마지막 질문이에요. 행사 끝난 저녁, 어떻게 마무리하고 싶으세요?',o:[['🍻','동료와 한잔','하루를 이야기하며','bar'],['🌃','야경 보며 산책','바다 위 불빛 구경','nightview'],['🛏','일찍 들어가 쉬기','내일 일정을 위해','early'],['🎲','상관없어요','포캣이 알아서','any']]}
 ];
+const TASTE_TEXT={value:{view:'풍경',story:'이야기',discovery:'뜻밖의 발견',peace:'고요한 시간'},eat:{seafood:'해산물',market:'시장 먹거리',oceancafe:'오션뷰 카페',familiar:'편한 한 끼'},night:{bar:'동료와 한잔',nightview:'야경 산책',early:'일찍 마무리',any:''}};
 
 // ---------- 출발지 ----------
 const STARTS={
@@ -602,15 +620,34 @@ function stayOf(v,pace){ const s=v.stay||{food:60,cafe:40,bar:70,sight:50,shop:2
 function openAt(v,t,d){ if(v.closed&&v.closed(d)) return null; const w=(v.win?v.win(d):[[0,1800]]);
   for(const [s,e] of w){ if(t>=s&&t<=e) return t; if(t<s&&s-t<=20) return s; } return null; }
 function score(v,o){
-  const W=o.type?TYPES[o.type].w:[1.5,1.5,1.5,1.5], vv=v.v||[0,0,0,0];
+  const W=o.type&&TYPES[o.type]?TYPES[o.type].w:[1.5,1.5,1.5,1.5], vv=v.v||[0,0,0,0], T=o.taste||{}, F=v.food||[];
   let s=(W[0]*vv[0]+W[1]*vv[1]+W[2]*vv[2]+W[3]*vv[3])/3;
   s+={sight:2,exp:0.8,shop:0.6,food:1,cafe:1,bar:1}[v.kind]||0;
   if(v.mood===o.pace) s+=1; else if(v.mood&&v.mood!=='any') s-=0.6;
   if(o.people>1&&v.group) s+=0.8;
   if(o.people===1&&v.group&&v.kind==='food') s-=2;
-  if(v.ocean&&(o.type==='recharger'||o.type==='collector')) s+=0.8;
-  if(o.type==='foodie'&&(v.kind==='food'||v.id==='jukdo')) s+=1;
-  if(o.type==='innovator'&&(v.kind==='exp'||['steel-art','warship','robolife','lighthouse-museum','gwamegi'].includes(v.id))) s+=1;
+  // Q1 유형
+  if(o.type==='coastal'&&(v.ocean||vv[0]>=2)) s+=1.2;
+  if(o.type==='taste'&&(v.kind==='food'||['jukdo','gongjin-market'].includes(v.id))) s+=1.5;
+  if(o.type==='story'&&(vv[2]>=2||['steel-art','warship','lighthouse-museum','guryongpo-street'].includes(v.id))) s+=1.2;
+  if(o.type==='nature'&&(vv[3]>=1||['railforest','songdo','naeyeonsan'].includes(v.id))) s+=1.5;
+  // Q2 여행 방식
+  if(T.style==='hands'&&v.kind==='exp') s+=3;
+  if(T.style==='landmarks'&&v.kind==='sight') s+=1;
+  if(T.style==='slow'&&(v.kind==='cafe'||v.mood==='calm')) s+=0.8;
+  if(T.style==='walk'&&(v.kind==='shop'||['jukdo','guryongpo-street','railforest'].includes(v.id))) s+=1;
+  // Q3 기억에 남는 순간
+  if(T.value==='view') s+=vv[0]*0.7+(v.ocean||v.night?1.2:0);
+  if(T.value==='story') s+=vv[2]*0.8;
+  if(T.value==='discovery'&&(v.kind==='shop'||v.kind==='exp')) s+=1.5;
+  if(T.value==='peace') s+=(v.mood==='calm'?1:v.mood==='lively'?-1:0)+vv[3]*0.6;
+  // Q4 먹고 싶은 것
+  if(v.kind==='food'&&T.eat){ if(T.eat==='oceancafe') s+=0; else s+=F.includes(T.eat)?3.5:-1; }
+  if(T.eat==='market'&&['jukdo','gongjin-market'].includes(v.id)) s+=2;
+  if(T.eat==='oceancafe'&&v.kind==='cafe') s+=v.ocean?3.5:-0.5;
+  // Q5 저녁 마무리
+  if(T.night==='nightview'&&v.night) s+=4+(o.from>=1020?1:0);
+  if(T.night==='early'&&v.mood==='lively') s-=0.8;
   if(PERKS[v.id]) s+=0.4;
   if(o.rain){ if(OUTDOOR.has(v.id)) return -99; if(v.kind==='sight'||v.kind==='exp') s+=1; }
   if(v.kind==='food'&&o.food){ s+=(v.food||[]).includes(o.food)?3:-1.5; }
@@ -632,7 +669,7 @@ function plan(o){
     let tiers;
     if(mealDue) tiers=[['food']];
     else if(o.bar&&!has('bar')&&t>=Math.max(1140,o.until-160)) tiers=[['bar'],['sight','exp']];
-    else if(o.cafe&&!has('cafe')) tiers=[['cafe'],['sight','exp','shop']];
+    else if((o.cafe||(o.taste&&o.taste.eat==='oceancafe'&&o.cafe!==false))&&!has('cafe')&&has('food')) tiers=[['cafe'],['sight','exp','shop']];
     else if(has('food')&&!has('cafe')&&o.cafe!==false&&o.pace==='calm') tiers=[['cafe','sight','exp']];
     else if(has('food')&&t>=Math.max(1170,o.until-110)&&o.pace==='lively'&&!has('bar')&&o.bar!==false) tiers=[['bar','sight']];
     else tiers=[['sight','exp','shop'],['cafe']];
@@ -644,7 +681,7 @@ function plan(o){
         const mv=move(pos,v); if(mv.min>maxMove) continue;
         const a=openAt(v,t+mv.min,d); if(a==null) continue;
         const st=stayOf(v,o.pace); if(a+st>o.until) continue;
-        const sc=score(v,o)-mv.min*0.11-(a-t-mv.min)*0.03;
+        const sc=score(v,o)-mv.min*0.11-(a-t-mv.min)*0.03-(o.taste&&o.taste.style==='walk'&&mv.mode==='taxi'?1.2:0);
         if(sc>-50&&(!best||sc>best.sc)) best={v,mv,arr:a,dep:a+st,sc};
       }
       if(best) break;
@@ -665,7 +702,7 @@ const avatar=(cls='')=>{ const big=/xl|lg/.test(cls);
   return FACE?`<span class="av ${cls}"><img src="${FACE}" alt="포캣"></span>`:`<span class="av ph ${cls}" aria-label="포캣 캐릭터 자리"></span>`; };
 const nowHM=()=>{const d=new Date(); return hm(d.getHours()*60+d.getMinutes());};
 
-const S={tab:'chat',type:null,pace:'calm',people:null,when:null,start:null,from:0,until:0,dayTrip:false,
+const S={tab:'chat',type:null,taste:null,pace:'calm',people:null,when:null,start:null,from:0,until:0,dayTrip:false,
   food:null,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],log:[],busy:false,wantBook:false,started:false};
 let viewEl, chatEl, logEl, quickEl, statusEl;
 
@@ -872,25 +909,27 @@ function setWhen(w){
     if(f>=1260||f<480){ S.from=600; S.until=780; S.dayTrip=true; S.late=true; } else { S.from=f; S.until=Math.min(f+180,1380); S.late=false; } }
   else if(w==='eve'){ S.from=1080; S.until=1320; } else if(w==='lunch'){ S.from=720; S.until=810; } else { S.from=600; S.until=1080; }
 }
-function resetAll(){ Object.assign(S,{slot:null,flowing:false,type:null,pace:'calm',people:null,when:null,start:null,food:null,dish:null,sea:false,must:null,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],wantBook:false}); status('무엇이든 맡겨 주세요'); welcome(); }
+function resetAll(){ Object.assign(S,{earlyEnd:false,slot:null,flowing:false,type:null,taste:null,pace:'calm',people:null,when:null,start:null,food:null,dish:null,sea:false,must:null,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],wantBook:false}); status('무엇이든 맡겨 주세요'); welcome(); }
 
 // ---------- 코스 ----------
 const WHEN_LABEL=()=>S.when==='slot'&&S.slot?`${S.slot.dd?'내일':'오늘'} ${hm(S.from)}–${hm(S.until)}`:S.late?'내일 오전':S.dayTrip?'내일 하루':S.when==='eve'?'오늘 저녁':S.when==='lunch'?'오늘 점심':'지금부터';
 async function makePlan(){
   S.flowing=false; S.busy=true; quick([]);
+  if(S.earlyEnd&&S.until>1260&&S.from<1200) S.until=1260;
   if(S.late) await say('지금은 늦은 시간이라 <b>내일 오전 10시부터 3시간</b> 기준으로 짤게요.');
   status('동선이랑 영업시간 확인하는 중',true); await sleep(1100);
-  S.seq=plan({type:S.type,pace:S.pace,people:S.people||1,from:S.from,until:S.until,start:STARTS[S.start],dayTrip:S.dayTrip,tomorrow:S.when==='slot'&&S.slot&&S.slot.dd===1,maxMove:(S.when==='lunch'||S.until-S.from<150)?12:0,food:S.food,dish:S.dish,sea:S.sea,must:S.must,rain:S.rain,bar:S.bar,cafe:S.cafe,ex:S.ex});
+  S.seq=plan({type:S.type,taste:S.taste,pace:S.pace,people:S.people||1,from:S.from,until:S.until,start:STARTS[S.start],dayTrip:S.dayTrip,tomorrow:S.when==='slot'&&S.slot&&S.slot.dd===1,maxMove:(S.when==='lunch'||S.until-S.from<150)?12:0,food:S.food,dish:S.dish,sea:S.sea,must:S.must,rain:S.rain,bar:S.bar,cafe:S.cafe,ex:S.ex});
   S.books=[]; status('무엇이든 맡겨 주세요'); S.busy=false;
   if(!S.seq.length){ await say('이 조건으로는 시간 안에 갈 수 있는 곳을 찾지 못했어요. 시간을 늘리거나 조건을 바꿔 보시겠어요?'); nextQuick(); return; }
   addLog(`${WHEN_LABEL()} 코스를 짰어요 (${S.seq.length}곳)`); document.getElementById('tdot').classList.add('on');
   const why=[]; why.push(S.type?`<b>${TYPES[S.type].name}</b> 취향`:'여러 취향 골고루'); if(S.rain) why.push('비 와도 괜찮은 실내 위주'); if(S.dish) why.push(`${S.dish} 식사`); else if(S.food) why.push(S.food==='meat'?'고기 식사':'해산물 식사');
   await say(`${why.join(' · ')} 기준으로 <b>${hm(S.until)}</b> 전에 끝나게 짰어요.`);
+  const fit=tasteFit(); if(fit.length) await say('취향은 이렇게 반영했어요.<br>'+fit.map(x=>'· '+x).join('<br>'),300);
   planCard(); gsend({t:'plan',data:snap()});
   const it=bookItems();
   if(S.wantBook&&it.length){ S.wantBook=false; await approvals(); return; }
   if(it.length) await say(`예약이 필요한 곳이 <b>${it.length}개</b> 있어요. 하나씩 확인받고 진행할게요.`);
-  if(!S.type) await say('취향을 알려 주시면 더 잘 맞게 짤 수 있어요. 질문은 딱 두 개예요.',300);
+  if(!S.type) await say('취향 질문 5개에 답해 주시면 훨씬 잘 맞게 짤 수 있어요.',300);
   nextQuick();
 }
 function nextQuick(){
@@ -1003,22 +1042,57 @@ async function hotel(){
   quick(H.map(h=>({label:h.name,fn:()=>{ me(h.name); approvals([{key:'hotel-'+h.name,k:'hotel',name:h.name,title:`숙소 예약 · ${h.name}`,what:`오늘 밤 ${h.name} 1박을 예약하려고 해요`,rows:[['위치',h.m],['결제','체크인할 때 직접']],time:0}]); }})).concat([{label:'괜찮아',fn:()=>{me('괜찮아');say('알겠어요!').then(nextQuick);}}]));
 }
 
-// ---------- 취향 진단 (2문항) ----------
+// ---------- 취향 진단 (5문항) ----------
 async function quiz(){
-  quick([]); const ans=[];
-  for(const q of Q){
-    await say(q.q);
-    const pick=await new Promise(res=>{ quickEl.innerHTML=''; quickEl.classList.add('col');
-      q.o.forEach(([em,l,t])=>{ const b=document.createElement('button'); b.className='qk big'; b.innerHTML=`<span>${em}</span>${l}`; b.onclick=()=>{ quickEl.classList.remove('col'); quickEl.innerHTML=''; me(l); res(t); }; quickEl.appendChild(b); }); });
-    ans.push(pick);
+  quick([]); const ans={};
+  for(let i=0;i<Q.length;i++){ const q=Q[i];
+    await say(`<small class="qn">${i+1} / ${Q.length}</small><br>${q.q}`);
+    ans[q.k]=await new Promise(res=>{ quickEl.innerHTML=''; quickEl.classList.add('col');
+      q.o.forEach(([em,l,sub,id])=>{ const b=document.createElement('button'); b.className='qk big'; b.innerHTML=`<span>${em}</span><b>${l}</b><small>${sub}</small>`;
+        b.onclick=()=>{ quickEl.classList.remove('col'); quickEl.innerHTML=''; me(l); res(id); }; quickEl.appendChild(b); }); });
   }
-  const sc={}; sc[ans[0]]=(sc[ans[0]]||0)+2; sc[ans[1]]=(sc[ans[1]]||0)+1;
-  S.type=Object.keys(sc).sort((a,b)=>sc[b]-sc[a])[0]; const T=TYPES[S.type];
-  addLog(`여행 취향: ${T.name}`);
-  card(`<div class="typec"><small>나의 여행 취향</small><div class="em">${T.em}</div><h3>${T.name}</h3><p>${T.line}</p><div class="kw">${T.kw.map(k=>`<span>${k}</span>`).join('')}</div></div>`);
+  applyTaste(ans);
+  const T=TYPES[S.type], tg=tasteTags();
+  addLog(`여행 취향: ${T.name} · ${STYLE[S.taste.style]}`);
+  card(`<div class="typec"><small>나의 여행 취향</small><div class="em">${T.em}</div><h3>${T.name}</h3><p class="sty">${STYLE[S.taste.style]}</p><p>${T.line}</p>
+    <div class="kw">${tg.map(k=>`<span>#${k}</span>`).join('')}</div><p class="tw">${T.why}</p>
+    <div class="tfit"><b>코스에 이렇게 반영돼요</b>${tasteRules().map(x=>`<div>${x}</div>`).join('')}</div></div>`);
+  gsend({t:'sys',text:`${G.name||'친구'}님의 여행 취향: ${T.name} · ${STYLE[S.taste.style]}`});
   if(S.seq.length){ await say(`<b>${T.name}</b>에 맞게 코스를 다시 짤게요.`); await makePlan(); }
-  else { await say(`<b>${T.name}</b>이시네요! 이제 어떤 일정을 맡기시겠어요?`); nextQuick(); }
+  else { await say(`<b>${T.name}</b>이시네요! 이제 언제 시간이 되는지 알려 주시면 이 취향대로 짜 드릴게요.`);
+    quick([{label:'📅 캘린더 보고 정하기',fn:()=>{me('캘린더 보고 정할래');calendar();}},{label:'오늘 세션 끝나고 저녁',say:'오늘 세션 끝나고 저녁 코스 짜 줘'},{label:'점심시간',say:'점심시간에 행사장 근처 맛집 가고 싶어'}]); }
 }
+function applyTaste(a){
+  S.type=TYPES[a.type]?a.type:'coastal'; S.taste={style:a.style,value:a.value,eat:a.eat,night:a.night};
+  if(a.style==='landmarks') S.pace='lively'; else if(a.style==='slow'||a.night==='early') S.pace='calm';
+  if(a.eat==='seafood'&&!S.food) S.food='seafood';
+  if(a.eat==='oceancafe'&&S.cafe==null) S.cafe=true;
+  if(a.night==='bar') S.bar=true; else if(a.night==='nightview'||a.night==='early') S.bar=false;
+  if(a.night==='nightview') S.sea=true;
+  if(a.night==='early'&&S.when==='eve'&&S.until>1260) S.until=1260;
+  S.earlyEnd=a.night==='early';
+}
+function tasteTags(){ const t=S.taste||{}; return [TYPES[S.type].name.replace(/형$/,''),STYLE[t.style],TASTE_TEXT.value[t.value],TASTE_TEXT.eat[t.eat],TASTE_TEXT.night[t.night]].filter(Boolean); }
+function tasteRules(){ const t=S.taste||{}, r=[];
+  r.push({coastal:'🌊 바다가 보이는 곳 우선',taste:'🍜 식당과 시장 우선',story:'🏛 역사·이야기가 있는 곳 우선',nature:'🌿 숲길·공원 같은 자연 우선'}[S.type]);
+  r.push({walk:'🚶 택시보다 걸어갈 수 있는 동선',hands:'🎨 직접 해 보는 체험 1곳 넣기',landmarks:'📸 짧게 여러 곳 (최대 5곳)',slow:'☕ 장소 수를 줄이고 오래 머물기 (최대 3곳)'}[t.style]);
+  r.push({view:'🌅 전망·야경 좋은 곳 가산점',story:'📖 사연 있는 장소 가산점',discovery:'✨ 소품숍·체험 같은 숨은 곳 가산점',peace:'🍃 붐비는 곳은 빼고 조용한 곳'}[t.value]);
+  r.push({seafood:'🐟 해산물 식당',market:'🍢 시장 먹거리·시장 근처 식당',oceancafe:'☕ 식사 뒤 바다 보이는 카페',familiar:'🍚 부담 없는 한식 위주 식당'}[t.eat]);
+  const n={bar:'🍻 마지막에 술집 한 곳',nightview:'🌃 야경 명소 넣고 술집은 빼기',early:'🛏 21시 전에 끝내기'}[t.night]; if(n) r.push(n);
+  return r.filter(Boolean); }
+// 실제로 짠 코스에서 취향이 반영된 부분만 골라 말하기 (말과 결과가 다르지 않게)
+function tasteFit(){ if(!S.type||!S.taste) return []; const t=S.taste, seq=S.seq, out=[], nm=x=>`<b>${esc(vname(x.v))}</b>`;
+  const tp=seq.filter(x=>({coastal:v=>v.ocean||(v.v||[])[0]>=2,taste:v=>v.kind==='food'||['jukdo','gongjin-market'].includes(v.id),story:v=>(v.v||[])[2]>=2,nature:v=>(v.v||[])[3]>=1}[S.type])(x.v));
+  if(tp.length) out.push(`${TYPES[S.type].name}: ${tp.map(nm).join(', ')}`);
+  const ex=seq.find(x=>x.v.kind==='exp'); if(t.style==='hands'&&ex) out.push(`직접 체험: ${nm(ex)}`);
+  if(t.style==='walk'){ const wk=seq.filter(x=>x.mv.mode==='walk').length; out.push(`걸어서 이동 ${wk}구간 / 택시 ${seq.length-wk}구간`); }
+  if(t.style==='slow') out.push(`여유 있게 ${seq.length}곳만`); if(t.style==='landmarks') out.push(`짧게 ${seq.length}곳 둘러보기`);
+  const fd=seq.find(x=>x.v.kind==='food'); if(fd&&t.eat&&t.eat!=='oceancafe'&&(fd.v.food||[]).includes(t.eat)) out.push(`${TASTE_TEXT.eat[t.eat]}: ${nm(fd)}`);
+  const cf=seq.find(x=>x.v.kind==='cafe'); if(t.eat==='oceancafe'&&cf&&cf.v.ocean) out.push(`오션뷰 카페: ${nm(cf)}`);
+  const nv=seq.filter(x=>x.v.night); if(t.night==='nightview'&&nv.length) out.push(`야경: ${nv.map(nm).join(', ')}`);
+  const br=seq.find(x=>x.v.kind==='bar'); if(t.night==='bar'&&br) out.push(`마무리 한잔: ${nm(br)}`);
+  if(t.night==='early') out.push(`${hm(seq[seq.length-1].dep)}에 끝나요`);
+  return out; }
 
 // ---------- 내 여행 탭 ----------
 function renderTrip(){
@@ -1042,7 +1116,7 @@ function renderTrip(){
 // ---------- 아이디어 탭 (먼저 제안하기) ----------
 function renderIdeas(){
   const I=[];
-  if(!S.type) I.push({ic:'🧭',t:'내 여행 취향 알아보기',d:'질문 두 개면 코스가 훨씬 잘 맞아요',fn:()=>{ go('chat'); me('내 여행 취향부터 알아볼래'); quiz(); }});
+  if(!S.type) I.push({ic:'🧭',t:'내 여행 취향 알아보기',d:'질문 5개면 코스가 훨씬 잘 맞아요',fn:()=>{ go('chat'); me('내 여행 취향부터 알아볼래'); quiz(); }});
   if(S.seq.length&&bookItems().some(x=>!S.books.find(b=>b.key===x.key))) I.push({ic:'📝',t:'승인을 기다리는 예약이 있어요',d:'식당·택시 예약을 하나씩 확인하고 맡겨 주세요',say:'예약 진행해 줘'});
   if(S.seq.length&&!G.open) I.push({ic:'👥',t:'친구와 같이 정하기',d:'링크를 보내면 일정을 같이 보고 대화할 수 있어요',fn:()=>{ go('chat'); me('친구와 같이 정할래'); invite(); }});
   I.unshift({ic:'📅',t:'캘린더 보고 빈 시간 찾기',d:'행사 일정 사이 빈 시간에 맞춰 코스를 짜요',fn:()=>{ go('chat'); me('캘린더 보고 정할래'); calendar(); }});
@@ -1153,7 +1227,7 @@ function safe(html){ const doc=new DOMParser().parseFromString(String(html).slic
 function peer(name,html){ clearWelcome(); const r=document.createElement('div'); r.className='msg peer';
   r.innerHTML=`<span class="pav">${esc(String(name||'?').slice(0,1))}</span><div><small class="pn">${esc(name)}</small><div class="bub">${html}</div></div>`; logEl.appendChild(r); scroll(); }
 function sys(text){ const r=document.createElement('div'); r.className='sys'; r.textContent=text; logEl.appendChild(r); scroll(); }
-function snap(){ return {when:S.when,from:S.from,until:S.until,start:S.start,people:S.people,food:S.food,dish:S.dish,rain:S.rain,bar:S.bar,cafe:S.cafe,pace:S.pace,type:S.type,dayTrip:S.dayTrip,late:S.late,slot:S.slot,
+function snap(){ return {when:S.when,from:S.from,until:S.until,start:S.start,people:S.people,food:S.food,dish:S.dish,rain:S.rain,bar:S.bar,cafe:S.cafe,pace:S.pace,type:S.type,taste:S.taste,dayTrip:S.dayTrip,late:S.late,slot:S.slot,
   seq:S.seq.map(x=>[x.v.id,x.arr,x.dep,x.mv.mode,x.mv.min,Math.round(x.mv.cost||0)])}; }
 function applyPlan(d){
   if(!d||!Array.isArray(d.seq)||!STARTS[d.start]) return false;
@@ -1162,7 +1236,7 @@ function applyPlan(d){
   const pick=(k,ok)=>ok(d[k])?d[k]:null;
   Object.assign(S,{when:pick('when',v=>['eve','lunch','now','day','slot'].includes(v)),from:+d.from||0,until:+d.until||0,start:d.start,people:pick('people',v=>v>0&&v<=20),
     food:pick('food',v=>['meat','seafood'].includes(v)),dish:typeof d.dish==='string'?d.dish.slice(0,10):null,rain:!!d.rain,bar:d.bar===true?true:d.bar===false?false:null,cafe:d.cafe===true?true:d.cafe===false?false:null,
-    pace:d.pace==='lively'?'lively':'calm',type:TYPES[d.type]?d.type:S.type,dayTrip:!!d.dayTrip,late:!!d.late,slot:d.slot&&typeof d.slot.from==='number'?{dd:d.slot.dd?1:0,from:d.slot.from,until:d.slot.until}:null,seq,books:[]});
+    pace:d.pace==='lively'?'lively':'calm',type:TYPES[d.type]?d.type:S.type,taste:d.taste&&STYLE[d.taste.style]?{style:d.taste.style,value:String(d.taste.value||''),eat:String(d.taste.eat||''),night:String(d.taste.night||'')}:S.taste,dayTrip:!!d.dayTrip,late:!!d.late,slot:d.slot&&typeof d.slot.from==='number'?{dd:d.slot.dd?1:0,from:d.slot.from,until:d.slot.until}:null,seq,books:[]});
   return true;
 }
 function planCard(){ const c=card(itin()); c.querySelector('.open').onclick=()=>sheet(); c.querySelector('.inv').onclick=()=>{ if(S.busy) return; if(G.open) shareRoom(); else { me('친구와 같이 정할래'); invite(); } }; return c; }
