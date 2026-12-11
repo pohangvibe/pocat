@@ -8,13 +8,36 @@
 <meta property="og:title" content="포캣 Pocat · 주머니 속 여행 비서">
 <meta property="og:description" content="코스부터 예약까지, 말만 하면 포캣이 다 해 줄게요.">
 <meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="포캣">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta property="og:image" content="https://pohangvibe.github.io/pocat/assets/icon-512.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /*CSS*/
 </style>
 </head>
 <body>
-<div class="phone" id="app"></div>
+<div class="stage">
+  <aside class="intro">
+    <img class="intro-ic" src="assets/icon-192.png" alt="">
+    <h1>포캣 <span>Pocat</span></h1>
+    <p class="lead">주머니 속 여행 비서.<br>말만 하면 코스부터 예약까지 맡아 줘요.</p>
+    <ul>
+      <li><b>맡기면</b> 남는 시간에 맞춰 코스를 짜고</li>
+      <li><b>승인하면</b> 식당·택시·숙소를 대신 예약하고</li>
+      <li><b>끝나면</b> 내 여행 탭에 모두 정리해 둬요</li>
+    </ul>
+    <div class="qr"><img src="assets/qr.svg" alt="휴대폰으로 열기 QR 코드"><p><b>휴대폰으로 열기</b>카메라로 찍고<br>홈 화면에 추가하면 앱처럼 써요</p></div>
+    <small>시연 버전 · 실제 전화·배차·예약은 이뤄지지 않아요</small>
+  </aside>
+  <div class="device"><div class="island"></div><div class="phone" id="app"></div></div>
+</div>
 <script>window.POCAT_CHAR=/*CHAR*/null;window.POCAT_FACE=/*FACE*/null;</script>
 <script type="application/json" id="d-data">/*DATA*/</script>
 <script>

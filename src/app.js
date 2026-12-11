@@ -126,14 +126,20 @@ let viewEl, chatEl, logEl, quickEl, statusEl;
 
 // ---------- 뼈대 ----------
 function shell(){
-  app.innerHTML=`<header class="hdr"><button class="me-av" id="hav" aria-label="포캣 활동 보기">${avatar()}</button>
-      <div class="hname">포캣</div><div class="hst" id="hst"><i></i><span>무엇이든 맡겨 줘</span></div></header>
+  app.innerHTML=`<div class="sbar" aria-hidden="true"><time id="clk"></time><span class="sb-ic"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5l2.4-2.9a3.6 3.6 0 0 0-4.8 0zM3.4 6.3a7 7 0 0 1 9.2 0l1.6-1.9a9.6 9.6 0 0 0-12.4 0zM.2 2.6l1.6 1.9a11.6 11.6 0 0 1 12.4 0l1.6-1.9a14.2 14.2 0 0 0-15.6 0z"/></svg><i class="bat"><i></i></i></span></div>
+    <header class="hdr"><span class="hdr-sp"></span><button class="me" id="hav" aria-label="포캣 활동 보기">${avatar()}
+      <span class="hname">포캣</span><span class="hst" id="hst"><i></i><span>무엇이든 맡겨 줘</span></span></button>
+      <button class="hbtn" id="hnew" aria-label="새 대화"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></header>
     <main class="view" id="view"></main>
     <nav class="tabs" id="tabs">
       <button data-t="chat" class="on"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/></svg>대화</button>
       <button data-t="trip"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>내 여행<b class="dot" id="tdot"></b></button>
       <button data-t="ideas"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>아이디어</button>
-    </nav><div class="sheet-wrap" id="sheet"></div>`;
+    </nav><div class="sheet-wrap" id="sheet"></div><div class="toast" id="toast" role="status"></div>
+    <div class="splash" id="splash">${avatar('xl')}<b>포캣</b><span>주머니 속 여행 비서</span></div>`;
+  const clk=()=>{ const d=new Date(); document.getElementById('clk').textContent=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }; clk(); setInterval(clk,20000);
+  setTimeout(()=>{ const sp=document.getElementById('splash'); sp.classList.add('out'); setTimeout(()=>sp.remove(),450); }, /nosplash/.test(location.search)?0:1100);
+  document.getElementById('hnew').onclick=()=>{ if(S.busy) return; logEl.innerHTML=''; resetAll(); S.log=[]; go('chat'); };
   viewEl=document.getElementById('view'); statusEl=document.getElementById('hst');
   document.getElementById('hav').onclick=()=>go('trip');
   document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.t));
@@ -143,20 +149,26 @@ function shell(){
       <form class="inp" id="frm"><input id="txt" placeholder="포캣에게 맡길 일을 말해 줘" autocomplete="off" aria-label="포캣에게 보낼 메시지">
       <button aria-label="보내기"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form></div>`;
   logEl=chatEl.querySelector('#log'); quickEl=chatEl.querySelector('#quick');
-  chatEl.querySelector('#frm').onsubmit=e=>{ e.preventDefault(); const i=chatEl.querySelector('#txt'); const v=i.value.trim(); if(!v||S.busy) return; i.value=''; request(v); };
+  const ti=chatEl.querySelector('#txt'), sb=chatEl.querySelector('#frm button'); const sync=()=>sb.classList.toggle('on',!!ti.value.trim()); ti.oninput=sync;
+  chatEl.querySelector('#frm').onsubmit=e=>{ setTimeout(sync);  e.preventDefault(); const i=chatEl.querySelector('#txt'); const v=i.value.trim(); if(!v||S.busy) return; i.value=''; request(v); };
   welcome(); go('chat');
 }
 function go(t){
   S.tab=t; document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  viewEl.innerHTML=''; if(t==='chat'){ viewEl.appendChild(chatEl); scroll(); } else if(t==='trip') renderTrip(); else renderIdeas();
+  app.dataset.tab=t; viewEl.innerHTML=''; if(t==='chat'){ viewEl.appendChild(chatEl); scroll(); } else if(t==='trip') renderTrip(); else renderIdeas();
   if(t==='trip') document.getElementById('tdot').classList.remove('on');
+  const pg=viewEl.querySelector('.page'); if(pg){ const ttl=pg.querySelector('.pg-t'); const bar=document.createElement('div'); bar.className='nbar'; bar.textContent=ttl?ttl.textContent:''; viewEl.prepend(bar);
+    pg.onscroll=()=>bar.classList.toggle('on',pg.scrollTop>36); }
 }
 function status(text,busy){ statusEl.innerHTML=`<i></i><span>${esc(text)}</span>`; statusEl.classList.toggle('busy',!!busy); }
 function addLog(text){ S.log.unshift({t:nowHM(),text}); }
 function scroll(){ requestAnimationFrame(()=>{ logEl.scrollTop=logEl.scrollHeight; }); }
 
 // ---------- 대화 ----------
-function row(html,who){ const r=document.createElement('div'); r.className='msg '+who; r.innerHTML=html; logEl.appendChild(r); scroll(); return r; }
+function row(html,who){ const r=document.createElement('div'); r.className='msg '+who;
+  if(who==='cat'){ const p=logEl.lastElementChild, cont=p&&p.classList.contains('cat')&&!p.classList.contains('wide'); r.innerHTML=(cont?'<span class="av-sp"></span>':avatar('sm'))+html; if(cont) p.classList.add('grp'); }
+  else r.innerHTML=html;
+  logEl.appendChild(r); scroll(); return r; }
 function me(text){ clearWelcome(); row(`<div class="bub">${esc(text)}</div>`,'me'); }
 async function say(html,wait){ clearWelcome(); const r=row('<div class="bub"><span class="typing"><i></i><i></i><i></i></span></div>','cat');
   await sleep(wait!=null?wait:Math.min(850,300+html.length*5)); r.querySelector('.bub').innerHTML=html; scroll(); return r; }
@@ -303,6 +315,11 @@ function sheet(){
   el.classList.add('on');
   const close=()=>{ el.classList.remove('on'); setTimeout(()=>el.innerHTML='',250); };
   el.querySelector('.dim').onclick=close; el.querySelector('.x').onclick=close;
+  const sh=el.querySelector('.sh'); let y0=null, dy=0;
+  const down=e=>{ y0=e.clientY; dy=0; sh.style.transition='none'; sh.setPointerCapture(e.pointerId); };
+  const mv=e=>{ if(y0==null) return; dy=Math.max(0,e.clientY-y0); sh.style.transform=`translateY(${dy}px)`; };
+  const up=()=>{ if(y0==null) return; y0=null; sh.style.transition=''; sh.style.transform=''; if(dy>90) close(); };
+  [el.querySelector('.grab'),el.querySelector('.sh-h')].forEach(h=>{ h.onpointerdown=down; }); sh.onpointermove=mv; sh.onpointerup=up; sh.onpointercancel=up;
 }
 
 // ---------- 예약: 되돌릴 수 없는 일은 하나씩 승인받기 ----------
@@ -363,7 +380,10 @@ async function work(x){
   c.querySelector('.task-h').innerHTML=`<span class="ok">✓</span><b>${esc(x.title.split(' · ')[1]||x.title)} 완료</b><span class="cd">${cd}</span>`;
   S.books.push({key:x.key,title:x.title,state:'완료',code:cd,when:x.k==='hotel'?'오늘 밤':t});
   addLog(`${x.title} — 완료 (${cd})`);
+  toast(`${x.title.split(' · ')[1]||x.title} 예약 완료`, `${x.k==='hotel'?'오늘 밤':t}${x.k==='food'||x.k==='exp'?` · ${n}명`:''} · ${cd}`);
 }
+let toastT; function toast(title,sub){ const el=document.getElementById('toast'); el.innerHTML=`${avatar('sm')}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span><time>지금</time>`;
+  el.classList.add('on'); if(navigator.vibrate&&navigator.userActivation&&navigator.userActivation.hasBeenActive) try{navigator.vibrate(12);}catch(e){} clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),2800); el.onclick=()=>{ el.classList.remove('on'); go('trip'); }; }
 async function hotel(){
   const H=[{name:'라한호텔 포항',m:'영일대 해변 앞 · 바다 전망'},{name:'포항 스테이호텔',m:'행사장 옆 · 원도심 가까움'}];
   await say('오늘 밤 묵을 곳 두 군데 찾았어. 어디로 잡아 줄까? 빈방과 요금은 제휴 후 실시간으로 보여 줄 거야.');
