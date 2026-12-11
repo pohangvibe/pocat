@@ -1,0 +1,428 @@
+// ============================================================
+// 포캣 (Pocat) · 주머니 속 여행 비서 — 시연 버전
+// 흐름: 맡길 일 고르기(제안 카드) → 꼭 필요한 것만 물어보기 → 일정표 카드 → 예약마다 승인 카드 → 대신 처리(시연) → 내 여행·아이디어 탭
+// 장소·가게 데이터는 기존 Pohang Vibe(mice) 사이트에서 가져옴. 예약·호출·혜택은 시연용 예시이며 실제로 실행되지 않음.
+// ============================================================
+const app=document.getElementById('app');
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hm=t=>{t=((Math.round(t)%1440)+1440)%1440; return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');};
+const won=n=>`${(Math.round(n/100)*100).toLocaleString('ko-KR')}원`;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+
+// ---------- 여행 유형 (취향 테스트) ----------
+// v=[바다, 맛, 이야기, 자연] 장소 점수와 곱해 추천 점수를 매김
+const TYPES={
+  recharger:{em:'🌊',name:'바다 힐링형',line:'바쁜 일정은 끝, 이제 나를 충전할 시간.',w:[3,0,0,3],kw:['탁 트인 바다','조용한 산책','여유']},
+  foodie:{em:'🍜',name:'로컬 미식형',line:'도시의 진짜 매력은 맛에서 시작된다.',w:[1,3,0,0],kw:['현지 맛집','시장 골목','오늘의 한 끼']},
+  innovator:{em:'💡',name:'지식 탐구형',line:'여행지에서도 새로운 발견은 계속된다.',w:[0,0,3,1],kw:['도시의 이야기','전시와 체험','새로운 발견']},
+  collector:{em:'📸',name:'감성 수집형',line:'특별한 순간을 나만의 컬렉션으로.',w:[2,0,2,1],kw:['감성 스폿','야경','인생 사진']}
+};
+const Q=[
+  {k:'t1',q:'여행에서 제일 설레는 순간은 언제야?',o:[['🌊','탁 트인 바다를 볼 때','recharger'],['🍜','현지 맛집에서 첫입 먹을 때','foodie'],['💡','몰랐던 이야기를 알게 될 때','innovator'],['📸','인생 사진을 건졌을 때','collector']]},
+  {k:'t2',q:'낯선 도시에서 맞는 첫 저녁, 너라면?',o:[['🚶','바닷가를 천천히 걷는다','recharger'],['🐟','시장 골목부터 간다','foodie'],['🏛','그 도시만의 명소를 찾는다','innovator'],['☕','분위기 좋은 카페를 찾는다','collector']]}
+];
+
+// ---------- 출발지 ----------
+const STARTS={
+  station:{name:'포항역',em:'🚉',lat:36.0712,lng:129.3406},
+  lahan:{name:'영일대 숙소 (라한호텔)',em:'🏨',lat:36.0616,lng:129.3786},
+  venue:{name:'행사장 (포항 스테이호텔)',em:'🏢',lat:36.0249,lng:129.3676},
+  jukdo:{name:'죽도시장',em:'🐟',lat:base.jukdo.lat,lng:base.jukdo.lng}
+};
+
+// ---------- 장소 도우미 ----------
+const vname=v=>(v.name&&v.name.ko)||KONAME[v.id]||(v.b&&(v.b.nameKo||v.b.name))||v.id;
+const vmenu=v=>(v.menu&&v.menu.ko)||(v.ko&&v.ko.menu)||'';
+const vwhy=v=>(v.why&&v.why.ko)||(v.ko&&v.ko.why)||'';
+const vlink=v=>v.kakao?`https://place.map.kakao.com/${v.kakao}`:(v.b&&v.b.kakaoUrl)?v.b.kakaoUrl.replace('http://','https://'):`https://map.kakao.com/?q=${encodeURIComponent(vname(v))}`;
+const KEM={sight:'📍',food:'🍽',cafe:'☕',bar:'🍻',shop:'🛍',exp:'🎨'};
+const vem=v=>v.emoji||KEM[v.kind]||'📍';
+const perkOf=v=>PERKS[v.id]?PERKS[v.id][1]:null;
+const OUTDOOR=new Set(['yeongildae','spacewalk','canal','railforest','homigot','guryongpo-port','jusangjeolli','yeonorang','damupo','igari','naeyeonsan','songdo','guryongpo-street','gongjin-market','r-yacht']);
+const needsBooking=v=>v.kind==='exp'&&/예약/.test(vmenu(v));
+const ALL=VENUES.filter(v=>v.lat&&v.lng);
+
+const km=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lng-a.lng);
+  const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(h));};
+function move(a,b){ const d=km(a,b)*1.3;
+  if(d<=1.2) return {mode:'walk',min:Math.max(3,Math.round(d/4.5*60)),km:d};
+  return {mode:'taxi',min:Math.round(5+d/24*60),km:d,cost:4800+Math.max(0,d-1.6)*760}; }
+const today=()=>{const d=new Date(); return {dow:d.getDay(),month:d.getMonth()+1,day:d.getDate()};};
+const tomorrow=()=>{const d=new Date(); d.setDate(d.getDate()+1); return {dow:d.getDay(),month:d.getMonth()+1,day:d.getDate()};};
+
+// ---------- 코스 짜기 ----------
+function stayOf(v,pace){ const s=v.stay||{food:60,cafe:40,bar:70,sight:50,shop:25,exp:60}[v.kind]||45;
+  return Math.max(20,Math.round(s*(pace==='calm'?1.15:0.85)/5)*5); }
+function openAt(v,t,d){ if(v.closed&&v.closed(d)) return null; const w=(v.win?v.win(d):[[0,1800]]);
+  for(const [s,e] of w){ if(t>=s&&t<=e) return t; if(t<s&&s-t<=20) return s; } return null; }
+function score(v,o){
+  const W=o.type?TYPES[o.type].w:[1.5,1.5,1.5,1.5], vv=v.v||[0,0,0,0];
+  let s=(W[0]*vv[0]+W[1]*vv[1]+W[2]*vv[2]+W[3]*vv[3])/3;
+  s+={sight:2,exp:0.8,shop:0.6,food:1,cafe:1,bar:1}[v.kind]||0;
+  if(v.mood===o.pace) s+=1; else if(v.mood&&v.mood!=='any') s-=0.6;
+  if(o.people>1&&v.group) s+=0.8;
+  if(o.people===1&&v.group&&v.kind==='food') s-=2;
+  if(v.ocean&&(o.type==='recharger'||o.type==='collector')) s+=0.8;
+  if(o.type==='foodie'&&(v.kind==='food'||v.id==='jukdo')) s+=1;
+  if(o.type==='innovator'&&(v.kind==='exp'||['steel-art','warship','robolife','lighthouse-museum','gwamegi'].includes(v.id))) s+=1;
+  if(PERKS[v.id]) s+=0.4;
+  if(o.rain){ if(OUTDOOR.has(v.id)) return -99; if(v.kind==='sight'||v.kind==='exp') s+=1; }
+  if(v.kind==='food'&&o.food){ s+=(v.food||[]).includes(o.food)?3:-1.5; }
+  if(v.kind==='food'&&o.dish) s+=vmenu(v).includes(o.dish)?4:0;
+  if(o.sea) s+=vv[0]*1.2+(v.ocean?1:0);
+  if(o.must&&o.must.includes(v.id)) s+=9;
+  if(v.night&&o.from>=1080) s+=0.6;
+  return s+Math.random()*0.35;
+}
+function plan(o){
+  const d=o.dayTrip?tomorrow():today(), seq=[], used=new Set(), cnt={};
+  let t=o.from, pos=o.start;
+  const maxStops=(o.pace==='calm'?3:5)+(o.dayTrip?2:0), maxMove=o.dayTrip?60:30;
+  const MEALS=[[690,810],[1050,1200]];
+  const pool=ALL.filter(v=>!o.ex.has(v.id)&&(o.dayTrip||!v.day));
+  while(seq.length<maxStops){
+    const has=k=>cnt[k]||0;
+    const mealDue=!has('food')&&MEALS.some(([s,e])=>t>=s-40&&t<=e);
+    let tiers;
+    if(mealDue) tiers=[['food']];
+    else if(o.bar&&!has('bar')&&t>=Math.max(1140,o.until-120)) tiers=[['bar'],['sight','exp']];
+    else if(o.cafe&&!has('cafe')) tiers=[['cafe'],['sight','exp','shop']];
+    else if(has('food')&&!has('cafe')&&o.cafe!==false&&o.pace==='calm') tiers=[['cafe','sight','exp']];
+    else if(has('food')&&t>=Math.max(1170,o.until-110)&&o.pace==='lively'&&!has('bar')&&o.bar!==false) tiers=[['bar','sight']];
+    else tiers=[['sight','exp','shop'],['cafe']];
+    let best=null;
+    for(const kinds of tiers){
+      for(const v of pool){
+        if(used.has(v.id)||!kinds.includes(v.kind)) continue;
+        if((v.kind==='sight'&&has('sight')>=3)||(['shop','exp','cafe','bar','food'].includes(v.kind)&&has(v.kind)>=1)) continue;
+        const mv=move(pos,v); if(mv.min>maxMove) continue;
+        const a=openAt(v,t+mv.min,d); if(a==null) continue;
+        const st=stayOf(v,o.pace); if(a+st>o.until) continue;
+        const sc=score(v,o)-mv.min*0.11-(a-t-mv.min)*0.03;
+        if(sc>-50&&(!best||sc>best.sc)) best={v,mv,arr:a,dep:a+st,sc};
+      }
+      if(best) break;
+    }
+    if(!best) break;
+    seq.push(best); used.add(best.v.id); cnt[best.v.kind]=(cnt[best.v.kind]||0)+1; t=best.dep; pos=best.v;
+  }
+  return seq;
+}
+
+
+// ============================================================
+// 화면 (피클·뮤즈의 원칙: 대화로 시작 · 지금 하는 일을 보여 줌 · 결과는 카드로 · 되돌릴 수 없는 일만 승인받기)
+// ============================================================
+const CHAR=window.POCAT_CHAR||null, FACE=window.POCAT_FACE||CHAR; // 캐릭터 이미지 (build.py가 assets/에서 넣어 줌). 없으면 빈 자리 표시
+const avatar=(cls='')=>{ const big=/xl|lg/.test(cls);
+  if(big&&CHAR) return `<span class="hero ${cls}"><img src="${CHAR}" alt="포캣"></span>`;
+  return FACE?`<span class="av ${cls}"><img src="${FACE}" alt="포캣"></span>`:`<span class="av ph ${cls}" aria-label="포캣 캐릭터 자리"></span>`; };
+const nowHM=()=>{const d=new Date(); return hm(d.getHours()*60+d.getMinutes());};
+
+const S={tab:'chat',type:null,pace:'calm',people:null,when:null,start:null,from:0,until:0,dayTrip:false,
+  food:null,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],log:[],busy:false,wantBook:false,started:false};
+let viewEl, chatEl, logEl, quickEl, statusEl;
+
+// ---------- 뼈대 ----------
+function shell(){
+  app.innerHTML=`<header class="hdr"><button class="me-av" id="hav" aria-label="포캣 활동 보기">${avatar()}</button>
+      <div class="hname">포캣</div><div class="hst" id="hst"><i></i><span>무엇이든 맡겨 줘</span></div></header>
+    <main class="view" id="view"></main>
+    <nav class="tabs" id="tabs">
+      <button data-t="chat" class="on"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/></svg>대화</button>
+      <button data-t="trip"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>내 여행<b class="dot" id="tdot"></b></button>
+      <button data-t="ideas"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>아이디어</button>
+    </nav><div class="sheet-wrap" id="sheet"></div>`;
+  viewEl=document.getElementById('view'); statusEl=document.getElementById('hst');
+  document.getElementById('hav').onclick=()=>go('trip');
+  document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+  chatEl=document.createElement('section'); chatEl.className='chat';
+  chatEl.innerHTML=`<div class="log" id="log" aria-live="polite"></div>
+    <div class="dock"><div class="quick" id="quick"></div>
+      <form class="inp" id="frm"><input id="txt" placeholder="포캣에게 맡길 일을 말해 줘" autocomplete="off" aria-label="포캣에게 보낼 메시지">
+      <button aria-label="보내기"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form></div>`;
+  logEl=chatEl.querySelector('#log'); quickEl=chatEl.querySelector('#quick');
+  chatEl.querySelector('#frm').onsubmit=e=>{ e.preventDefault(); const i=chatEl.querySelector('#txt'); const v=i.value.trim(); if(!v||S.busy) return; i.value=''; request(v); };
+  welcome(); go('chat');
+}
+function go(t){
+  S.tab=t; document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  viewEl.innerHTML=''; if(t==='chat'){ viewEl.appendChild(chatEl); scroll(); } else if(t==='trip') renderTrip(); else renderIdeas();
+  if(t==='trip') document.getElementById('tdot').classList.remove('on');
+}
+function status(text,busy){ statusEl.innerHTML=`<i></i><span>${esc(text)}</span>`; statusEl.classList.toggle('busy',!!busy); }
+function addLog(text){ S.log.unshift({t:nowHM(),text}); }
+function scroll(){ requestAnimationFrame(()=>{ logEl.scrollTop=logEl.scrollHeight; }); }
+
+// ---------- 대화 ----------
+function row(html,who){ const r=document.createElement('div'); r.className='msg '+who; r.innerHTML=html; logEl.appendChild(r); scroll(); return r; }
+function me(text){ clearWelcome(); row(`<div class="bub">${esc(text)}</div>`,'me'); }
+async function say(html,wait){ clearWelcome(); const r=row('<div class="bub"><span class="typing"><i></i><i></i><i></i></span></div>','cat');
+  await sleep(wait!=null?wait:Math.min(850,300+html.length*5)); r.querySelector('.bub').innerHTML=html; scroll(); return r; }
+function card(html){ clearWelcome(); return row(html,'cat wide'); }
+function quick(list){ quickEl.innerHTML=''; for(const c of list){ const b=document.createElement('button'); b.className='qk'; b.textContent=c.label; b.onclick=()=>{ if(S.busy) return; c.fn?c.fn():request(c.say||c.label); }; quickEl.appendChild(b); } }
+
+const SUGG=[
+  {t:'오늘 저녁 포항 코스 짜 줘',d:'18–22시 · 취향 맞춤',ic:'🌙'},
+  {t:'기차 타기 전 3시간 알차게 놀래',d:'포항역 출발 · 시간 안에 딱 끝나게',ic:'🚉'},
+  {t:'4명이서 대게 먹을 저녁 예약해 줘',d:'코스 짜고 식당 예약까지',ic:'🦀'},
+  {t:'비 오는 날 갈 만한 곳 알려 줘',d:'실내 위주로',ic:'☔'}
+];
+function welcome(){
+  logEl.innerHTML=`<div class="hello" id="hello">${avatar('xl')}
+    <h2>안녕, 나는 포캣이야</h2><p>코스 짜기부터 식당·택시 예약까지<br>무엇을 맡길까?</p>
+    <div class="sugg">${SUGG.map((s,i)=>`<button data-i="${i}"><span class="ic">${s.ic}</span><span><b>${s.t}</b><small>${s.d}</small></span></button>`).join('')}</div>
+    <button class="quiz-link" id="qz">먼저 내 여행 취향부터 알아볼래 →</button></div>`;
+  logEl.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>request(SUGG[+b.dataset.i].t));
+  logEl.querySelector('#qz').onclick=()=>{ me('내 여행 취향부터 알아볼래'); quiz(); };
+  quick([]);
+}
+function clearWelcome(){ const h=document.getElementById('hello'); if(h) h.remove(); S.started=true; }
+
+// ---------- 말 이해하기 (규칙 기반 시연) ----------
+function parse(t){
+  const u={}, neg=/빼|말고|없이|싫/.test(t);
+  if(/지금|바로|기차|ktx|3시간|세 시간/i.test(t)) u.when='now'; else if(/내일|하루 종일|하루/.test(t)) u.when='day'; else if(/저녁|오늘 밤|밤에|야경/.test(t)) u.when='eve';
+  if(/포항역|기차|ktx|역에서/i.test(t)) u.start='station'; else if(/영일대|숙소|라한/.test(t)) u.start='lahan'; else if(/행사장|스테이|컨벤션|poex/i.test(t)) u.start='venue'; else if(/죽도/.test(t)) u.start='jukdo';
+  const pm=t.match(/(\d+)\s*명|(둘|셋|넷|다섯)이서/); if(/혼자/.test(t)) u.people=1; else if(pm) u.people=pm[1]?Math.min(10,+pm[1]):{둘:2,셋:3,넷:4,다섯:5}[pm[2]];
+  if(/고기|갈비|삼겹/.test(t)) u.food='meat'; else if(/대게|해산물|물회|횟집|생선|회 먹|회를|회랑|바다 음식/.test(t)) u.food='seafood';
+  const dm=t.match(/대게|물회|갈비|곰탕|짬뽕|초밥/); if(dm) u.dish=dm[0];
+  if(/비\s*(그쳤|안 와|멈)|맑/.test(t)) u.rain=false; else if(/비\s*(가|와|오|올|소식|내리|맞)|우산|소나기|비 오는/.test(t)) u.rain=true;
+  if(/술|맥주|칵테일|하이볼|한잔/.test(t)) u.bar=!neg;
+  if(/카페|커피|디저트/.test(t)) u.cafe=!neg;
+  if(/느긋|천천|피곤|쉬고|여유/.test(t)) u.pace='calm'; else if(/알차|많이|빡/.test(t)) u.pace='lively';
+  const um=t.match(/(\d{1,2})\s*시\s*(?:까지|전|에는|안에)/); if(um) u.untilH=+um[1];
+  if(/예약|잡아|맡겨|맡길게|진행/.test(t)) u.book=true;
+  if(/(식당|밥집).*(바꿔|다른)|다른\s*(식당|밥집)/.test(t)) u.otherFood=true; else if(/다른 코스|다른 데|바꿔/.test(t)) u.other=true;
+  if(/바다|해변|해안|오션/.test(t)) u.sea=true;
+  const MUST={호미곶:'homigot',구룡포:'guryongpo-street',스페이스워크:'spacewalk',철길숲:'railforest',운하:'canal',이가리:'igari',내연산:'naeyeonsan',등대:'lighthouse-museum',미술관:'steel-art'};
+  const mu=Object.keys(MUST).filter(k=>t.includes(k)).map(k=>MUST[k]); if(mu.length) u.must=mu;
+  if(/숙소.*(잡|예약)|호텔.*(잡|예약)|묵을/.test(t)) u.hotel=true;
+  if(/취향|진단|테스트/.test(t)) u.quiz=true;
+  if(/처음|리셋|다시 시작/.test(t)) u.reset=true;
+  if(/고마|감사|최고/.test(t)&&t.length<14) u.thanks=true;
+  return u;
+}
+async function request(t){
+  me(t); quick([]);
+  const u=parse(t);
+  if(u.reset){ resetAll(); return; }
+  if(u.thanks){ await say(rnd(['헤헤, 언제든 불러 줘','별말씀을! 즐거운 여행 돼'])); nextQuick(); return; }
+  if(u.quiz){ quiz(); return; }
+  if(u.hotel){ hotel(); return; }
+  const had=S.seq.length>0, ch=[];
+  if(u.when&&u.when!==S.when){ setWhen(u.when); if(had) ch.push(u.when==='eve'?'오늘 저녁으로':u.when==='day'?'내일 하루로':'지금부터 3시간으로'); }
+  if(u.start&&u.start!==S.start){ S.start=u.start; if(had) ch.push(`${STARTS[u.start].name} 출발로`); }
+  if(u.people&&u.people!==S.people){ S.people=u.people; if(had) ch.push(`${u.people}명으로`); }
+  if(u.dish&&u.dish!==S.dish){ S.dish=u.dish; if(had&&!u.food) ch.push(`${u.dish} 먹을 수 있게`); }
+  if(u.sea&&!S.sea){ S.sea=true; if(had) ch.push('바다가 보이는 곳 위주로'); }
+  if(u.must){ S.must=u.must; if(had) ch.push(`${u.must.map(id=>vname(V[id])).join('·')} 꼭 넣어서`); }
+  if(u.food&&u.food!==S.food){ S.food=u.food; if(had) ch.push(u.food==='meat'?'식사는 고기로':'식사는 해산물로'); }
+  if(u.rain!=null&&u.rain!==S.rain){ S.rain=u.rain; if(had) ch.push(u.rain?'비 와도 괜찮게 실내 위주로':'바깥 코스도 다시 넣어서'); }
+  if(u.bar!=null&&u.bar!==S.bar){ S.bar=u.bar; if(had) ch.push(u.bar?'마지막에 한잔할 곳 넣어서':'술집은 빼고'); }
+  if(u.cafe!=null&&u.cafe!==S.cafe){ S.cafe=u.cafe; if(had) ch.push(u.cafe?'카페 하나 넣어서':'카페는 빼고'); }
+  if(u.pace&&u.pace!==S.pace){ S.pace=u.pace; if(had) ch.push(u.pace==='calm'?'조금 더 여유 있게':'더 많이 둘러보게'); }
+  if(u.untilH&&S.when){ let h=u.untilH; if(h<12&&h*60<=S.from) h+=12; if(h*60>S.from+60){ S.until=Math.min(h*60,1440); if(had) ch.push(`${hm(S.until)}까지 끝나게`); } }
+  if(u.otherFood&&had){ S.seq.filter(x=>x.v.kind==='food').forEach(x=>S.ex.add(x.v.id)); ch.push('다른 식당으로'); }
+  else if(u.other&&had&&!ch.length){ S.seq.forEach(x=>{ if(x.v.kind!=='food') S.ex.add(x.v.id); }); ch.push('다른 곳들로'); }
+  if(u.book) S.wantBook=true;
+  if(had&&ch.length){ await say(`좋아, ${ch.join(', ')} 다시 짤게.`); await makePlan(); return; }
+  if(had&&u.book){ approvals(); return; }
+  if(!had&&(S.when||S.start||S.people||S.food||S.rain||S.sea||S.must||u.book)){ await flow(); return; }
+  await say('미안, 그건 아직 연습 중이야. 이런 건 바로 할 수 있어.<br>· "오늘 저녁 코스 짜 줘"<br>· "4명 대게집 예약해 줘"<br>· "비 오면 실내로 바꿔 줘"<br>· "9시까지 끝내 줘"');
+  nextQuick();
+}
+// 코스에 꼭 필요한 정보만 물어보기
+async function flow(){
+  if(!S.when){ await say(S.food==='seafood'&&S.people?`${S.people}명이서 해산물 좋지! 언제 갈 거야?`:'좋아! 언제 시간이 돼?');
+    quick([{label:'오늘 저녁 18–22시',fn:()=>{me('오늘 저녁');setWhen('eve');flow();}},{label:'지금부터 3시간',fn:()=>{me('지금부터 3시간');setWhen('now');flow();}},{label:'내일 하루',fn:()=>{me('내일 하루');setWhen('day');flow();}}]); return; }
+  if(!S.start){ await say('어디서 출발할까?');
+    quick(Object.entries(STARTS).map(([k,p])=>({label:p.name,fn:()=>{me(p.name);S.start=k;flow();}}))); return; }
+  if(!S.people){ await say('몇 명이서 다녀? 식당 자리 잡을 때 필요해.');
+    quick([['혼자',1],['2명',2],['3명',3],['4명',4],['5명 이상',5]].map(([l,n])=>({label:l,fn:()=>{me(l);S.people=n;flow();}}))); return; }
+  await makePlan();
+}
+function setWhen(w){
+  S.when=w; S.dayTrip=w==='day';
+  if(w==='now'){ const n=new Date(); let f=Math.ceil((n.getHours()*60+n.getMinutes())/10)*10;
+    if(f>=1260||f<480){ S.from=600; S.until=780; S.dayTrip=true; S.late=true; } else { S.from=f; S.until=Math.min(f+180,1380); S.late=false; } }
+  else if(w==='eve'){ S.from=1080; S.until=1320; } else { S.from=600; S.until=1080; }
+}
+function resetAll(){ Object.assign(S,{type:null,pace:'calm',people:null,when:null,start:null,food:null,dish:null,sea:false,must:null,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],wantBook:false}); status('무엇이든 맡겨 줘'); welcome(); }
+
+// ---------- 코스 ----------
+const WHEN_LABEL=()=>S.late?'내일 오전':S.dayTrip?'내일 하루':S.when==='eve'?'오늘 저녁':'지금부터';
+async function makePlan(){
+  S.busy=true; quick([]);
+  if(S.late) await say('지금은 늦은 시간이라 <b>내일 오전 10시부터 3시간</b> 기준으로 짤게.');
+  status('동선이랑 영업시간 확인하는 중',true); await sleep(1100);
+  S.seq=plan({type:S.type,pace:S.pace,people:S.people||1,from:S.from,until:S.until,start:STARTS[S.start],dayTrip:S.dayTrip,food:S.food,dish:S.dish,sea:S.sea,must:S.must,rain:S.rain,bar:S.bar,cafe:S.cafe,ex:S.ex});
+  S.books=[]; status('무엇이든 맡겨 줘'); S.busy=false;
+  if(!S.seq.length){ await say('이 조건으로는 시간 안에 갈 수 있는 곳을 못 찾았어. 시간을 늘리거나 조건을 바꿔 볼래?'); nextQuick(); return; }
+  addLog(`${WHEN_LABEL()} 코스를 짰어요 (${S.seq.length}곳)`); document.getElementById('tdot').classList.add('on');
+  const why=[]; why.push(S.type?`<b>${TYPES[S.type].name}</b> 취향`:'여러 취향을 골고루'); if(S.rain) why.push('비 와도 괜찮은 실내 위주'); if(S.dish) why.push(`${S.dish} 식사`); else if(S.food) why.push(S.food==='meat'?'고기 식사':'해산물 식사');
+  await say(`${why.join(', ')}로 <b>${hm(S.until)}</b> 전에 끝나게 짰어.`);
+  const c=card(itin()); c.querySelector('.open').onclick=()=>sheet();
+  const it=bookItems();
+  if(S.wantBook&&it.length){ S.wantBook=false; await approvals(); return; }
+  if(it.length) await say(`예약이 필요한 곳이 <b>${it.length}개</b> 있어. 하나씩 확인받고 진행할게.`);
+  if(!S.type) await say('취향을 알려 주면 더 딱 맞게 짤 수 있어. 질문은 딱 두 개야.',300);
+  nextQuick();
+}
+function nextQuick(){
+  const q=[];
+  if(S.seq.length&&bookItems().some(x=>!S.books.find(b=>b.key===x.key))) q.push({label:'예약 진행해 줘'});
+  if(S.seq.length&&!S.type) q.push({label:'취향 진단하기',fn:()=>{me('취향 진단하기');quiz();}});
+  if(S.seq.length){ q.push({label:S.rain?'비 그쳤어':'비 오면?'}); q.push({label:'다른 코스'}); q.push({label:'고기 먹고 싶어'}); q.push({label:'숙소도 잡아 줘'}); }
+  else q.push(...SUGG.slice(0,3).map(s=>({label:s.t})));
+  quick(q);
+}
+function stopsHTML(seq,full){
+  return seq.map((x,i)=>{ const v=x.v, m=x.mv, perk=perkOf(v);
+    const mv=`<div class="leg">${m.mode==='walk'?`걸어서 ${m.min}분`:`택시 ${m.min}분 · ${won(m.cost)}`}</div>`;
+    return mv+`<div class="stop"><div class="tm">${hm(x.arr)}</div><div class="pin"><i></i></div><div class="bd">
+      <b>${esc(vname(v))}</b><div class="m">${esc(vmenu(v)||({sight:'명소',cafe:'카페',bar:'술집',shop:'소품숍',exp:'체험'}[v.kind]||''))} · ${x.dep-x.arr}분</div>
+      ${full&&vwhy(v)?`<p>${esc(vwhy(v))}</p>`:''}
+      ${perk?`<span class="perk">포캣 패스 · ${esc(perk)}</span>`:''}
+      ${full?`<a href="${vlink(v)}" target="_blank" rel="noopener">지도에서 보기</a>`:''}</div></div>`; }).join('');
+}
+function itin(){
+  const seq=S.seq, end=seq[seq.length-1].dep, taxi=seq.filter(x=>x.mv.mode==='taxi');
+  return `<div class="art"><div class="art-h"><small>일정표 · ${WHEN_LABEL()}</small><h3>${hm(seq[0].arr)} – ${hm(end)}</h3>
+      <p>${esc(STARTS[S.start].name)} 출발 · ${seq.length}곳 · ${taxi.length?`택시 ${taxi.length}번`:'모두 걸어서'}${S.people?` · ${S.people}명`:''}</p></div>
+    <div class="mini">${seq.map(x=>`<div><span>${hm(x.arr)}</span>${esc(vname(x.v))}</div>`).join('')}</div>
+    <button class="open">전체 일정 보기</button></div>`;
+}
+function sheet(){
+  const el=document.getElementById('sheet'); const end=S.seq[S.seq.length-1].dep;
+  el.innerHTML=`<div class="dim"></div><div class="sh" role="dialog" aria-label="전체 일정"><div class="grab"></div>
+    <div class="sh-h"><div><small>${WHEN_LABEL()} 일정표</small><h3>${hm(S.seq[0].arr)} – ${hm(end)}</h3></div><button class="x" aria-label="닫기">닫기</button></div>
+    <div class="sh-b"><div class="origin">${esc(STARTS[S.start].name)} 출발 · ${hm(S.from)}</div>${stopsHTML(S.seq,true)}
+    <p class="fine">이동 시간과 택시비는 거리로 계산한 예상값이에요. 포캣 패스 혜택은 가게와 협의 전 시연용 예시예요.</p></div></div>`;
+  el.classList.add('on');
+  const close=()=>{ el.classList.remove('on'); setTimeout(()=>el.innerHTML='',250); };
+  el.querySelector('.dim').onclick=close; el.querySelector('.x').onclick=close;
+}
+
+// ---------- 예약: 되돌릴 수 없는 일은 하나씩 승인받기 ----------
+function bookItems(){
+  const it=[], seq=S.seq, n=S.people||1, taxis=seq.filter(x=>x.mv.mode==='taxi');
+  if(S.dayTrip&&taxis.length>=2) it.push({key:'socar',k:'socar',title:'차량 대여 · 쏘카',what:`${hm(S.from)}–${hm(S.until)} 동안 쏘카를 빌리려고 해요`,rows:[['장소',`${STARTS[S.start].name} 근처 쏘카존`],['이유',`택시 ${taxis.length}번 타는 것보다 편해요`]],time:S.from-1});
+  else if(taxis.length){ const x=taxis[0], i=seq.indexOf(x), from=i?vname(seq[i-1].v):STARTS[S.start].name;
+    it.push({key:'taxi',k:'taxi',title:'택시 호출 · 포항 관광택시',what:`${hm(x.arr-x.mv.min)}에 출발하는 택시를 부르려고 해요`,rows:[['경로',`${from} → ${vname(x.v)}`],['예상 요금',won(x.mv.cost)]],time:x.arr-x.mv.min}); }
+  for(const x of seq){ const v=x.v;
+    if(v.kind==='food') it.push({key:v.id,k:'food',v,title:`식당 예약 · ${vname(v)}`,what:`${hm(x.arr)}에 ${n}명 자리를 예약하려고 해요`,rows:[['메뉴',vmenu(v)]].concat(perkOf(v)?[['혜택',perkOf(v)]]:[]),time:x.arr});
+    else if(needsBooking(v)) it.push({key:v.id,k:'exp',v,title:`체험 예약 · ${vname(v)}`,what:`${hm(x.arr)}에 ${n}명 체험을 예약하려고 해요`,rows:[['내용',vmenu(v)]],time:x.arr}); }
+  return it.sort((a,b)=>a.time-b.time);
+}
+async function approvals(list){
+  const it=(list||bookItems()).filter(x=>!S.books.find(b=>b.key===x.key));
+  if(!it.length){ await say(S.books.length?'맡길 예약은 다 처리했어!':'이 코스는 예약할 게 없어. 그냥 출발하면 돼!'); nextQuick(); return; }
+  S.busy=true; quick([]);
+  await say(`예약 ${it.length}건, 하나씩 확인받을게. <b>승인하기 전에는 아무것도 하지 않아.</b>`);
+  for(const x of it){
+    const ok=await approve(x);
+    if(!ok){ S.books.push({key:x.key,title:x.title,state:'거부'}); addLog(`${x.title} — 거부했어요`); continue; }
+    await work(x);
+  }
+  S.busy=false; status('무엇이든 맡겨 줘');
+  const done=S.books.filter(b=>b.state==='완료').length;
+  if(done) await say(`다 됐어! 예약 <b>${done}건</b> 완료. 내 여행 탭에서 언제든 다시 볼 수 있어.`);
+  document.getElementById('tdot').classList.add('on'); nextQuick();
+}
+function approve(x){
+  return new Promise(res=>{
+    const c=card(`<div class="ap"><div class="ap-h"><span class="tag">승인 필요</span><b>${esc(x.title)}</b></div>
+      <p class="ap-w">포캣이 ${esc(x.what)}</p>
+      <dl>${x.rows.filter(r=>r[1]).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      ${x.k==='food'||x.k==='exp'?'<p class="ap-n">전화할 땐 먼저 "AI 비서 포캣"이라고 밝혀요. 결제는 직접 해요.</p>':''}
+      <div class="ap-b"><button class="no">거부</button><button class="yes">승인</button></div></div>`);
+    status('승인을 기다리는 중');
+    const end=(ok)=>{ c.querySelectorAll('button').forEach(b=>b.disabled=true); c.querySelector('.ap').classList.add(ok?'okd':'nod');
+      c.querySelector('.ap-b').innerHTML=`<span class="res">${ok?'승인함':'거부함'}</span>`; res(ok); };
+    c.querySelector('.yes').onclick=()=>end(true); c.querySelector('.no').onclick=()=>end(false);
+  });
+}
+const code=()=>'PC-'+Math.floor(1000+Math.random()*9000);
+async function work(x){
+  const c=card(`<div class="task"><div class="task-h"><span class="spin"></span><b></b></div><ul></ul></div>`);
+  const h=c.querySelector('.task-h b'), ul=c.querySelector('ul');
+  const line=(who,text)=>{ const li=document.createElement('li'); li.innerHTML=who?`<em>${who}</em>${esc(text)}`:esc(text); ul.appendChild(li); scroll(); };
+  const n=S.people||1, t=hm(x.time);
+  let steps, label;
+  if(x.k==='food'||x.k==='exp'){ label=`${vname(x.v)}에 전화하는 중`;
+    steps=[['포캣','안녕하세요, AI 비서 포캣입니다. 예약 문의드려요.'],['가게','네, 말씀하세요.'],['포캣',`오늘 ${t}에 ${n}명 가능할까요?`],['가게','네, 가능합니다. 성함 남겨 주세요.'],['포캣','예약자 이름은 문자로 보내 드릴게요. 감사합니다!']]; }
+  else if(x.k==='taxi'){ label='관광택시 배차 요청하는 중'; steps=[[null,'근처 관광택시 찾는 중…'],[null,'기사님 2분 거리에서 확인했어요'],[null,`${t} 출발로 배차 요청 보냄`]]; }
+  else if(x.k==='socar'){ label='쏘카 차량 찾는 중'; steps=[[null,'가까운 쏘카존 찾는 중…'],[null,'차량 상태와 대여 시간 확인'],[null,'대여 예약 요청 보냄']]; }
+  else { label=`${x.name} 빈방 확인하는 중`; steps=[[null,'오늘 밤 빈방 확인 중…'],[null,'체크인 시간 확인'],[null,'1박 예약 요청 보냄']]; }
+  h.textContent=label; status(label,true);
+  for(const [who,text] of steps){ await sleep(750+Math.random()*450); line(who,text); }
+  await sleep(500);
+  const cd=code(); c.querySelector('.task').classList.add('fin');
+  c.querySelector('.task-h').innerHTML=`<span class="ok">✓</span><b>${esc(x.title.split(' · ')[1]||x.title)} 완료</b><span class="cd">${cd}</span>`;
+  S.books.push({key:x.key,title:x.title,state:'완료',code:cd,when:x.k==='hotel'?'오늘 밤':t});
+  addLog(`${x.title} — 완료 (${cd})`);
+}
+async function hotel(){
+  const H=[{name:'라한호텔 포항',m:'영일대 해변 앞 · 바다 전망'},{name:'포항 스테이호텔',m:'행사장 옆 · 원도심 가까움'}];
+  await say('오늘 밤 묵을 곳 두 군데 찾았어. 어디로 잡아 줄까? 빈방과 요금은 제휴 후 실시간으로 보여 줄 거야.');
+  quick(H.map(h=>({label:h.name,fn:()=>{ me(h.name); approvals([{key:'hotel-'+h.name,k:'hotel',name:h.name,title:`숙소 예약 · ${h.name}`,what:`오늘 밤 ${h.name} 1박을 예약하려고 해요`,rows:[['위치',h.m],['결제','체크인할 때 직접']],time:0}]); }})).concat([{label:'괜찮아',fn:()=>{me('괜찮아');say('알겠어!').then(nextQuick);}}]));
+}
+
+// ---------- 취향 진단 (2문항) ----------
+async function quiz(){
+  quick([]); const ans=[];
+  for(const q of Q){
+    await say(q.q);
+    const pick=await new Promise(res=>{ quickEl.innerHTML=''; quickEl.classList.add('col');
+      q.o.forEach(([em,l,t])=>{ const b=document.createElement('button'); b.className='qk big'; b.innerHTML=`<span>${em}</span>${l}`; b.onclick=()=>{ quickEl.classList.remove('col'); quickEl.innerHTML=''; me(l); res(t); }; quickEl.appendChild(b); }); });
+    ans.push(pick);
+  }
+  const sc={}; sc[ans[0]]=(sc[ans[0]]||0)+2; sc[ans[1]]=(sc[ans[1]]||0)+1;
+  S.type=Object.keys(sc).sort((a,b)=>sc[b]-sc[a])[0]; const T=TYPES[S.type];
+  addLog(`여행 취향: ${T.name}`);
+  card(`<div class="typec"><small>너의 여행 취향</small><div class="em">${T.em}</div><h3>${T.name}</h3><p>${T.line}</p><div class="kw">${T.kw.map(k=>`<span>${k}</span>`).join('')}</div></div>`);
+  if(S.seq.length){ await say(`<b>${T.name}</b>에 맞게 코스를 다시 짤게.`); await makePlan(); }
+  else { await say(`<b>${T.name}</b>이구나! 이제 어떤 여행을 맡길래?`); nextQuick(); }
+}
+
+// ---------- 내 여행 탭 ----------
+function renderTrip(){
+  const el=document.createElement('section'); el.className='page';
+  if(!S.seq.length&&!S.log.length){ el.innerHTML=`<div class="empty">${avatar('lg')}<h3>아직 여행 계획이 없어</h3><p>대화에서 맡기면 일정과 예약이 여기에 모여.</p><button class="pri" id="tgo">포캣에게 맡기러 가기</button></div>`;
+    viewEl.appendChild(el); el.querySelector('#tgo').onclick=()=>go('chat'); return; }
+  let h='<h2 class="pg-t">내 여행</h2>';
+  if(S.seq.length){ const end=S.seq[S.seq.length-1].dep;
+    h+=`<div class="blk"><div class="blk-h"><span>일정표 · ${WHEN_LABEL()}</span><b>${hm(S.seq[0].arr)} – ${hm(end)}</b></div><div class="origin">${esc(STARTS[S.start].name)} 출발 · ${hm(S.from)}</div>${stopsHTML(S.seq,false)}</div>`; }
+  const items=S.seq.length?bookItems():[];
+  const rows=items.map(x=>{ const b=S.books.find(b=>b.key===x.key); return {title:x.title,state:b?b.state:'대기',code:b&&b.code}; })
+    .concat(S.books.filter(b=>!items.find(x=>x.key===b.key)).map(b=>({title:b.title,state:b.state,code:b.code})));
+  if(rows.length) h+=`<div class="blk"><div class="blk-h"><span>예약</span></div>${rows.map(r=>`<div class="bk"><b>${esc(r.title)}</b><span class="st s-${r.state}">${r.state==='대기'?'승인 대기':r.state}</span>${r.code?`<small>${r.code}</small>`:''}</div>`).join('')}
+    ${rows.some(r=>r.state==='대기')?'<button class="pri sm" id="tbk">대기 중인 예약 진행하기</button>':''}</div>`;
+  if(S.log.length) h+=`<div class="blk"><div class="blk-h"><span>포캣 활동 기록</span></div>${S.log.map(l=>`<div class="lg"><time>${l.t}</time>${esc(l.text)}</div>`).join('')}</div>`;
+  h+='<p class="fine">시연 버전이에요. 실제 전화·배차·예약은 이뤄지지 않아요.</p>';
+  el.innerHTML=h; viewEl.appendChild(el);
+  const b=el.querySelector('#tbk'); if(b) b.onclick=()=>{ go('chat'); me('대기 중인 예약 진행해 줘'); approvals(); };
+}
+
+// ---------- 아이디어 탭 (먼저 제안하기) ----------
+function renderIdeas(){
+  const I=[];
+  if(!S.type) I.push({ic:'🧭',t:'내 여행 취향 알아보기',d:'질문 두 개면 코스가 훨씬 잘 맞아요',fn:()=>{ go('chat'); me('내 여행 취향부터 알아볼래'); quiz(); }});
+  if(S.seq.length&&bookItems().some(x=>!S.books.find(b=>b.key===x.key))) I.push({ic:'📝',t:'승인을 기다리는 예약이 있어요',d:'식당·택시 예약을 하나씩 확인하고 맡겨 주세요',say:'예약 진행해 줘'});
+  if(S.seq.length&&!S.rain) I.push({ic:'☔',t:'비가 오면 실내 코스로 바꿔 둘까요?',d:'지금 일정에서 바깥 장소만 실내로 바꿔요',say:'비 오면 실내로 바꿔 줘'});
+  if(S.seq.length&&!S.books.find(b=>b.key.startsWith('hotel'))) I.push({ic:'🏨',t:'오늘 밤 숙소도 잡아 둘까요?',d:'코스 끝나는 곳 가까운 숙소로',say:'숙소도 잡아 줘'});
+  I.push({ic:'🚉',t:'기차 타기 전 3시간 코스',d:'포항역에서 출발해 시간 안에 돌아와요',say:'기차 타기 전 3시간 알차게 놀래'});
+  I.push({ic:'🦀',t:'4명이서 대게 저녁',d:'대게집 예약까지 한 번에',say:'4명이서 대게 먹을 저녁 예약해 줘'});
+  I.push({ic:'🌊',t:'내일 하루 호미곶 바다 코스',d:'해 뜨는 곳까지, 쏘카 타고',say:'내일 하루 호미곶 바다 보러 가고 싶어'});
+  const el=document.createElement('section'); el.className='page';
+  el.innerHTML=`<h2 class="pg-t">아이디어</h2><p class="pg-s">포캣이 먼저 제안하는 일이에요. 누르면 바로 맡길 수 있어요.</p>
+    <div class="ideas">${I.map((x,i)=>`<button data-i="${i}"><span class="ic">${x.ic}</span><span><b>${x.t}</b><small>${x.d}</small></span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}</div>`;
+  viewEl.appendChild(el);
+  el.querySelectorAll('.ideas button').forEach(b=>b.onclick=()=>{ const x=I[+b.dataset.i]; if(S.busy) return; if(x.fn) x.fn(); else { go('chat'); request(x.say); } });
+}
+
+// ---------- 시작 ----------
+shell();
+window.__pocat={S,plan,ALL,TYPES,STARTS,request,bookItems};
