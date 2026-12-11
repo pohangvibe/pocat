@@ -34,7 +34,7 @@ const SCHEMA = {
   required: ["reply", "intent", "when", "start", "people", "food", "dish", "rain", "bar", "cafe", "pace", "until_hour", "until_minute", "sea", "must", "other"],
   properties: {
     reply: { type: "string", description: "포캣의 대답. 한국어 존댓말(해요체), 1~2문장, 이모지 없이" },
-    intent: { type: "string", enum: ["plan", "change", "book", "hotel", "quiz", "calendar", "invite", "event", "match", "reset", "thanks", "info", "chat", "out_of_scope"] },
+    intent: { type: "string", enum: ["plan", "change", "book", "hotel", "quiz", "calendar", "invite", "event", "match", "meeting_change", "reset", "thanks", "info", "chat", "out_of_scope"] },
     when: opt(["eve", "lunch", "now", "day"]),
     start: opt(["station", "lahan", "venue", "jukdo"]),
     people: { type: "integer", description: "인원. 모르면 0" },
@@ -68,6 +68,7 @@ const SYSTEM = `너는 "포캣"이야. MICE 행사(전시회, 학회, 해커톤,
 - hotel: 숙소를 잡아 달라고 함 / quiz: 취향 진단·테스트 / reset: 처음부터 다시 / thanks: 고맙다는 말
 - calendar: 캘린더·내 일정을 보고 빈 시간에 맞춰 달라고 함 / invite: 친구·동료를 초대해 같이 정하자고 함
 - event: 행사 안의 일 (다음 세션·장소·시간, 부스 위치, 공지·변경 사항, 등록) — 답은 사이트가 행사 데이터로 하니 reply는 "확인해 볼게요" 정도로 짧게
+- meeting_change: 이미 잡은 미팅의 시간을 바꾸거나 옮기고 싶다고 함 ("미팅 1시로 바꿔 줘", "약속 좀 미뤄 줘"). 새 시각은 until_hour/until_minute에 넣어 (코스 종료 시각이 아님)
 - match: 만날 사람·참가자 추천, 네트워킹, 투자자·바이어·팀원 찾기, 미팅 잡기
 - info: 포항 여행 정보 질문 (교통, 날씨 대비, 한국어 표현, 명소 설명 등) / chat: 가벼운 잡담·감정 표현
 - out_of_scope: 포캣이 할 수 없는 일 (항공권, 다른 도시 예약, 여행과 무관한 일 등)
