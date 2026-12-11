@@ -419,6 +419,34 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .own .pri.sm{flex:none;padding:0 16px;margin:0}
 .onb .own input{width:auto;flex:1;margin-top:0;font-size:15px;padding:11px 13px}
 .onb .own .pri.sm{width:auto;min-width:0;flex:0 0 auto}
+/* 연결된 앱 */
+.app{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.app>div{flex:1;min-width:0}
+.app b{display:block;font-size:15px}
+.app small{display:block;font-size:12.5px;color:var(--sub);margin-top:2px;line-height:1.45}
+.aic{width:42px;height:42px;border-radius:13px;background:#F2F4F6;display:grid;place-items:center;font-size:21px;flex:none}
+.app.off{opacity:.55}
+.soon{font-size:11.5px;font-weight:700;color:var(--mute);background:#F2F4F6;border-radius:99px;padding:3px 9px;flex:none}
+.sub-h{font-size:12.5px;font-weight:700;color:var(--sub);margin:18px 0 0}
+.tg{width:46px;height:28px;border-radius:99px;background:#D5DADF;position:relative;flex:none;transition:background .2s}
+.tg i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s}
+.tg.on{background:var(--acc)}
+.tg.on i{transform:translateX(18px)}
+.seg{display:inline-flex;margin-top:8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font-size:12.5px;padding:5px 10px;background:#fff}
+.seg button.on{background:var(--ink);color:#fff}
+.appr{display:flex;gap:8px}
+.appr span{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:20px;padding:8px 0;border-radius:12px;background:#F2F4F6;opacity:.4}
+.appr span.on{opacity:1;background:var(--acc-soft)}
+.appr small{font-size:11px;color:var(--sub)}
+.lks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.lks a,.lk{font-size:12.5px;font-weight:600;color:var(--acc-ink);background:var(--acc-soft);border-radius:99px;padding:5px 10px;text-decoration:none}
+.leg .lk{margin-left:6px;vertical-align:1px}
+.bk .lks{width:100%}
+.cal2{display:flex;gap:8px;margin-top:14px}
+.cal2 button{flex:1;margin:0}
+.sec{background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:14px;font-weight:600}
+.sec.sm{padding:11px 12px;font-size:14px}
 
 </style>
 </head>
@@ -953,6 +981,7 @@ function faq(t,pre){ for(const f of FAQ) if((!pre||f.pre)&&f.re.test(t)) return 
 async function request(t,shown){
   if(!shown) me(t); quick([]); t=t.replace(/^@?포캣(아|야|님)?[,\s]*/,'')||t;
   if(wantsReschedule(t)){ await reschedule(t); return; }
+  if(/연결(된|한)? ?앱|앱 연(결|동)|연동|커넥터|connector/i.test(t)){ await appsChat(); return; }
   if(isNextQ(t)){ await eventAnswer(t); return; }
   const u=await understand(t);
   if(!u.ai&&!S.seq.length){ const f=faq(t,true); if(f){ await say(f.a); if(f.q) quick(f.q); else nextQuick(); return; } }
@@ -1043,12 +1072,13 @@ function nextQuick(){
 }
 function stopsHTML(seq,full){
   return seq.map((x,i)=>{ const v=x.v, m=x.mv, perk=perkOf(v);
-    const mv=`<div class="leg">${m.mode==='walk'?`걸어서 ${m.min}분`:`택시 ${m.min}분 · ${won(m.cost)}`}</div>`;
+    const prev=i?ptOf(seq[i-1]):STARTS[S.start];
+    const mv=`<div class="leg">${m.mode==='walk'?`걸어서 ${m.min}분`:`택시 ${m.min}분 · ${won(m.cost)}`}${full&&m.mode==='taxi'&&S.apps.kakaot?` <button class="lk" data-taxi="${i}">🚕 카카오 T 호출</button>`:''}</div>`;
     return mv+`<div class="stop"><div class="tm">${hm(x.arr)}</div><div class="pin"><i></i></div><div class="bd">
       <b>${esc(vname(v))}</b><div class="m">${esc(vmenu(v)||({sight:'명소',cafe:'카페',bar:'술집',shop:'소품숍',exp:'체험'}[v.kind]||''))} · ${x.dep-x.arr}분</div>
       ${full&&vwhy(v)?`<p>${esc(vwhy(v))}</p>`:''}
       ${perk?`<span class="perk">포캣 패스 · ${esc(perk)}</span>`:''}
-      ${full?`<a href="${vlink(v)}" target="_blank" rel="noopener">지도에서 보기</a>`:''}</div></div>`; }).join('');
+      ${full?`<div class="lks"><a href="${vlink(v)}" target="_blank" rel="noopener">장소 정보</a>${S.apps.map?`<a href="${routeURL(prev,ptOf(x))}" target="_blank" rel="noopener">🗺️ ${S.apps.map==='naver'?'네이버 지도':'카카오맵'} 길찾기</a>`:''}</div>`:''}</div></div>`; }).join('');
 }
 function itin(){
   const seq=S.seq, end=seq[seq.length-1].dep, taxi=seq.filter(x=>x.mv.mode==='taxi');
@@ -1062,11 +1092,13 @@ function sheet(){
   el.innerHTML=`<div class="dim"></div><div class="sh" role="dialog" aria-label="전체 일정"><div class="grab"></div>
     <div class="sh-h"><div><small>${WHEN_LABEL()} 일정표</small><h3>${hm(S.seq[0].arr)} – ${hm(end)}</h3></div><button class="x" aria-label="닫기">닫기</button></div>
     <div class="sh-b"><div class="origin">${esc(STARTS[S.start].name)} 출발 · ${hm(S.from)}</div>${stopsHTML(S.seq,true)}
-    <button class="pri sm" id="ics">📅 내 캘린더에 추가</button>
+    <div class="cal2">${S.apps.gcal?'<button class="pri sm" id="gcal">📅 Google 캘린더에 추가</button>':''}<button class="${S.apps.gcal?'sec':'pri'} sm" id="ics">${S.apps.gcal?'다른 캘린더 (.ics)':'📅 내 캘린더에 추가'}</button></div>
     <p class="fine">이동 시간과 택시비는 거리로 계산한 예상값이에요. 포캣 패스 혜택은 가게와 협의 전 시연용 예시예요.</p></div></div>`;
   el.classList.add('on');
   const close=()=>{ el.classList.remove('on'); setTimeout(()=>el.innerHTML='',250); };
   el.querySelector('.dim').onclick=close; el.querySelector('.x').onclick=close; el.querySelector('#ics').onclick=addToCalendar;
+  const gb=el.querySelector('#gcal'); if(gb) gb.onclick=courseGcal;
+  el.querySelectorAll('[data-taxi]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.taxi; callTaxi(i?ptOf(S.seq[i-1]):STARTS[S.start],ptOf(S.seq[i])); });
   const sh=el.querySelector('.sh'); let y0=null, dy=0;
   const down=e=>{ y0=e.clientY; dy=0; sh.style.transition='none'; sh.setPointerCapture(e.pointerId); };
   const mv=e=>{ if(y0==null) return; dy=Math.max(0,e.clientY-y0); sh.style.transform=`translateY(${dy}px)`; };
@@ -1098,7 +1130,10 @@ async function approvals(list){
   S.busy=false; status('무엇이든 맡겨 주세요');
   const done=S.books.filter(b=>b.state==='완료').length;
   if(done) await say(`모두 끝났어요! <b>${done}건</b>을 처리했어요. ${it.some(x=>x.k==='meet')?'미팅은 행사 탭':'예약은 내 여행 탭'}에서 언제든 다시 보실 수 있어요.`);
-  document.getElementById('tdot').classList.add('on'); nextQuick();
+  document.getElementById('tdot').classList.add('on');
+  const nm=it.filter(x=>x.k==='meet').map(x=>S.meets.find(m=>m.id===x.p.id)).filter(Boolean).pop();
+  if(nm&&meetActions(nm).length){ await say('연결된 앱으로 바로 이어 둘까요?'); quick([...meetActions(nm),{label:'괜찮아요',fn:()=>{ quick([]); me('괜찮아요'); nextQuick(); }}]); return; }
+  nextQuick();
 }
 function approve(x){
   return new Promise(res=>{
@@ -1221,6 +1256,7 @@ function renderIdeas(){
   if(!S.type) I.push({ic:'🧭',t:'내 여행 취향 알아보기',d:'질문 5개면 코스가 훨씬 잘 맞아요',fn:()=>{ go('chat'); me('내 여행 취향부터 알아볼래'); quiz(); }});
   if(S.seq.length&&bookItems().some(x=>!S.books.find(b=>b.key===x.key))) I.push({ic:'📝',t:'승인을 기다리는 예약이 있어요',d:'식당·택시 예약을 하나씩 확인하고 맡겨 주세요',say:'예약 진행해 줘'});
   if(S.seq.length&&!G.open) I.push({ic:'👥',t:'친구와 같이 정하기',d:'링크를 보내면 일정을 같이 보고 대화할 수 있어요',fn:()=>{ go('chat'); me('친구와 같이 정할래'); invite(); }});
+  I.push({ic:'🔌',t:`연결된 앱 ${appsOn()}개`,d:'캘린더·지도·카카오 T·메일로 바로 이어져요',fn:()=>appsSheet()});
   I.unshift({ic:'🤝',t:'나와 맞는 사람 추천받기',d:'관심 분야가 맞는 참가자와 빈 시간에 미팅',fn:()=>{ go('chat'); me('나와 맞는 사람 추천해 줘'); match(); }});
   I.unshift({ic:'📍',t:'다음 세션 장소 안내',d:'지금 위치에서 걸어서 몇 분인지까지',fn:()=>{ go('chat'); request('다음 세션 어디예요?'); }});
   I.unshift({ic:'📅',t:'캘린더 보고 빈 시간 찾기',d:'행사 일정 사이 빈 시간에 맞춰 코스를 짜요',fn:()=>{ go('chat'); me('캘린더 보고 정할래'); calendar(); }});
@@ -1485,8 +1521,9 @@ function renderEvent(){
     ...gaps.map((g,i)=>({m:g.from,h:`<div class="ev gap"><time>${hm(g.from)}</time><div><b>빈 시간 · ${hm(g.until)}까지</b><small>${slotKind(g)?slotKind(g)+' ':''}${g.until-g.from}분</small></div><button class="gbtn" data-g="${i}">포캣에게 맡기기</button></div>`}))].sort((a,b)=>a.m-b.m);
   h+=`<div class="blk"><div class="blk-h"><span>오늘 프로그램</span><small class="mute">☆를 누르면 내 일정에 담겨요</small></div>${rows.map(r=>r.h).join('')}</div>`;
   h+=`<div class="blk"><div class="blk-h"><span>👤 내 프로필</span><button class="lnk" id="pedit">${S.prof?'수정':'만들기'}</button></div>${S.prof?`<div class="mep"><span class="pav">${esc(S.prof.name[0])}</span><div><b>${esc(S.prof.name)}</b>${S.prof.org?` · ${esc(S.prof.org)}`:''}<small>${esc(S.prof.tags.join(', '))} · ${GOALS[S.prof.goal]}</small></div><span class="st ${S.prof.public?'s-완료':''}">${S.prof.public?'공개 중':'비공개'}</span></div>`:'<p class="mute">프로필을 만들면 관심 분야가 맞는 참가자를 추천받을 수 있어요.</p>'}</div>`;
-  h+=`<div class="blk"><div class="blk-h"><span>🤝 만날 사람</span></div>${S.meets.map(m=>`<div class="bk"><b>${esc(m.name)} · ${esc(m.role)}</b><span class="st s-완료">${m.dd?'내일 ':''}${hm(m.s)}</span></div>`).join('')||'<p class="mute">관심 분야가 맞는 참가자를 찾아 미팅까지 잡아 드려요.</p>'}
+  h+=`<div class="blk"><div class="blk-h"><span>🤝 만날 사람</span></div>${S.meets.map((m,i)=>`<div class="bk"><b>${esc(m.name)} · ${esc(m.role)}</b><span class="st s-완료">${m.dd?'내일 ':''}${hm(m.s)}</span>${S.apps.gcal||S.apps.mail?`<div class="lks">${S.apps.gcal?`<button class="lk" data-mg="${i}">📅 캘린더</button>`:''}${S.apps.mail?`<button class="lk" data-mm="${i}">✉️ 메일</button>`:''}</div>`:''}</div>`).join('')||'<p class="mute">관심 분야가 맞는 참가자를 찾아 미팅까지 잡아 드려요.</p>'}
     <button class="pri sm" id="mtc">나와 맞는 사람 추천받기</button></div>`;
+  h+=`<div class="blk"><div class="blk-h"><span>🔌 연결된 앱</span><button class="lnk" id="apps">관리</button></div><div class="appr">${APPS.map(a=>`<span class="${S.apps[a.id]?'on':''}" title="${a.name}">${a.ic}<small>${a.id==='map'&&S.apps.map?(S.apps.map==='naver'?'네이버':'카카오맵'):a.name.replace('Google ','')}</small></span>`).join('')}</div></div>`;
   h+=`<div class="blk"><div class="blk-h"><span>부스</span></div>${BOOTHS.map(b=>`<div class="lg"><time>${b.id}</time>${esc(b.t)} · <span class="mute">${ROOMS[b.r].name}</span></div>`).join('')}</div>`;
   h+='<p class="fine">시연을 위한 예시 일정·부스·참가자예요. 실제 행사에서는 주최 측 데이터와 연동해요.</p>';
   el.innerHTML=h; viewEl.appendChild(el);
@@ -1494,6 +1531,8 @@ function renderEvent(){
     if(S.agenda.has(id)) S.agenda.delete(id); else { if(x.par) PROGRAM.filter(p=>p.par===x.par).forEach(p=>S.agenda.delete(p.id)); S.agenda.add(id); }
     const top=el.scrollTop; go('event'); const pg=viewEl.querySelector('.page'); if(pg) pg.scrollTop=top; });
   el.querySelectorAll('.gbtn').forEach(b=>b.onclick=()=>{ if(S.busy) return; const g=gaps[+b.dataset.g]; go('chat'); me(`${slotLabel(g)}에 맞춰 짜 줘`); useSlot(g); });
+  el.querySelector('#apps').onclick=()=>appsSheet();
+  el.querySelectorAll('[data-mg]').forEach(b=>b.onclick=()=>meetGcal(S.meets[+b.dataset.mg])); el.querySelectorAll('[data-mm]').forEach(b=>b.onclick=()=>meetMail(S.meets[+b.dataset.mm]));
   el.querySelector('#pedit').onclick=()=>{ if(!S.busy) onboarding(true); };
   el.querySelector('#ntc').onclick=()=>{ if(S.busy) return; noticeDemo(); };
   el.querySelector('#mtc').onclick=()=>{ if(S.busy) return; go('chat'); me('나와 맞는 사람 추천해 줘'); match(); };
@@ -1579,7 +1618,8 @@ async function reschedule(t){
   const old=m.s; m.s=s; m.e=e; addLog(`${m.name}님 미팅 ${hm(old)} → ${hm(s)} 변경`);
   toast(`${m.name}님이 변경을 수락했어요`,`${m.dd?'내일 ':''}${hm(old)} → ${hm(s)} · 네트워킹 라운지`);
   await say(`${esc(m.name)}님이 수락했어요(시연). 미팅을 <b>${m.dd?'내일 ':''}${hm(s)}</b>${s%60?'으로':'로'} 옮겼고, 행사 탭 일정에도 반영했어요.`);
-  if(S.tab==='event') go('event'); nextQuick(); }
+  if(S.tab==='event') go('event');
+  if(meetActions(m).length) quick([...meetActions(m).map(b=>({...b,label:b.label.replace('추가','바뀐 시간 추가')})),{label:'괜찮아요',fn:()=>{ quick([]); nextQuick(); }}]); else nextQuick(); }
 function altTimes(m,p){ const out=[]; for(const [a,b] of p.free) for(let s=Math.ceil(a/10)*10;s+20<=b;s+=10){ if(s!==m.s&&isFreeFor(m.dd,s,s+20,m.id)&&(m.dd||s>=NOW())) out.push(s); }
   return out.filter((s,i)=>i===0||s-out[i-1]>=30||out.indexOf(s)===0).filter((s,i,a)=>!i||s-a[i-1]>=30); }
 // ---------- 만날 사람 매칭 ----------
@@ -1604,9 +1644,70 @@ async function match(){
   nextQuick();
 }
 
+// ============================================================
+// 연결된 앱 — 피클처럼 다른 앱과 이어 주기
+// 로그인·키가 필요 없는 공식 링크 방식만 실제로 연결한다 (Google 캘린더 일정 추가, 카카오맵·네이버지도 길찾기, 카카오 T, 메일 초안).
+// 링크에는 장소·일정 이름만 담고, 내 프로필 같은 개인 정보는 넣지 않는다. 키 발급이 필요한 연동은 '준비 중'으로 표시한다.
+// ============================================================
+const APPS=[
+  {id:'gcal',ic:'📅',name:'Google 캘린더',d:'코스와 미팅을 내 캘린더에 바로 추가해요'},
+  {id:'map',ic:'🗺️',name:'지도 앱',d:'장소마다 길찾기를 열어요',opt:[['kakao','카카오맵'],['naver','네이버 지도']]},
+  {id:'kakaot',ic:'🚕',name:'카카오 T',d:'택시 구간에서 호출 화면을 바로 열어요'},
+  {id:'mail',ic:'✉️',name:'메일',d:'미팅이 잡히면 보낼 메일 초안을 만들어 드려요'}
+];
+const SOON=[{ic:'🗓️',name:'Google 캘린더 일정 읽기',d:'지금은 행사 일정으로 빈 시간을 찾아요'},{ic:'💬',name:'카카오톡 공유',d:'코스·미팅을 카톡 카드로 보내기'},{ic:'💼',name:'링크드인',d:'미팅 상대와 프로필 교환'}];
+S.apps=(()=>{ try{ const a=JSON.parse(localStorage.getItem('pocatApps')||'null'); if(a&&typeof a==='object') return a; }catch(e){} return {gcal:true,map:'kakao',kakaot:true,mail:true}; })();
+const saveApps=()=>{ try{ localStorage.setItem('pocatApps',JSON.stringify(S.apps)); }catch(e){} };
+const appsOn=()=>APPS.filter(a=>S.apps[a.id]).length;
+const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const courseDD=()=>(S.dayTrip||S.late||(S.when==='slot'&&S.slot&&S.slot.dd===1))?1:0;
+function gstamp(dd,m){ const d=new Date(); d.setDate(d.getDate()+dd); const x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),0,m-540)); return x.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''); }
+function gcalURL(title,dd,s,e,loc,details){ const q=new URLSearchParams({action:'TEMPLATE',text:title,dates:`${gstamp(dd,s)}/${gstamp(dd,e)}`,location:loc||'',details:details||''}); return 'https://calendar.google.com/calendar/render?'+q.toString(); }
+function routeURL(from,to){ const n=x=>encodeURIComponent(String(x.name).replace(/[,/]/g,' '));
+  if(S.apps.map==='naver') return `https://map.naver.com/p/search/${encodeURIComponent(to.name+' 포항')}`;
+  return from?`https://map.kakao.com/link/from/${n(from)},${from.lat},${from.lng}/to/${n(to)},${to.lat},${to.lng}`:`https://map.kakao.com/link/to/${n(to)},${to.lat},${to.lng}`; }
+function openApp(url){ window.open(url,'_blank','noopener'); }
+function callTaxi(from,to){ // 휴대폰에 카카오 T가 있으면 앱을, 없으면 카카오맵 경로를 연다
+  const web=`https://map.kakao.com/link/from/${encodeURIComponent(from.name)},${from.lat},${from.lng}/to/${encodeURIComponent(to.name)},${to.lat},${to.lng}`;
+  addLog(`카카오 T 호출 화면 열기 · ${to.name}`);
+  if(!isMobile()){ toast('카카오 T는 휴대폰에서 열려요','PC에서는 카카오맵 경로로 대신 보여 드려요'); openApp(web); return; }
+  const t=setTimeout(()=>{ if(!document.hidden) location.href=web; },1400);
+  document.addEventListener('visibilitychange',()=>clearTimeout(t),{once:true});
+  location.href=`kakaot://taxi?origin_lat=${from.lat}&origin_lng=${from.lng}&dest_lat=${to.lat}&dest_lng=${to.lng}`; }
+const ptOf=x=>({name:vname(x.v),lat:x.v.lat,lng:x.v.lng});
+function courseGcal(){ const seq=S.seq, dd=courseDD();
+  const det=seq.map(x=>`${hm(x.arr)} ${vname(x.v)}`).join('\n')+'\n\n포캣이 짠 일정 · https://pohangvibe.github.io/pocat/';
+  openApp(gcalURL(`[포캣] 포항 코스 · ${vname(seq[0].v)} 외 ${seq.length-1}곳`,dd,seq[0].arr,seq[seq.length-1].dep,STARTS[S.start].name+' 출발',det));
+  addLog('코스를 Google 캘린더에 추가했어요'); }
+function meetGcal(m){ openApp(gcalURL(`[미팅] ${m.name} · ${m.role}`,m.dd,m.s,m.e,`${EVENT.venue} 2층 네트워킹 라운지`,`${EVENT.name}\n포캣으로 잡은 20분 미팅이에요.`)); addLog(`${m.name}님 미팅을 Google 캘린더에 추가했어요`); }
+function meetMail(m){ const sub=`[${EVENT.name}] ${m.dd?'내일 ':''}${hm(m.s)} 미팅 확인`;
+  const body=`${m.name}님, 안녕하세요.\n\n${EVENT.name}에서 ${m.dd?'내일 ':'오늘 '}${hm(m.s)}–${hm(m.e)}, ${EVENT.venue} 2층 네트워킹 라운지에서 뵙기로 한 미팅 확인차 연락드립니다.\n\n그때 뵙겠습니다.\n`;
+  location.href=`mailto:?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`; addLog(`${m.name}님께 보낼 메일 초안을 열었어요`); }
+function meetActions(m){ const b=[]; if(S.apps.gcal) b.push({label:'📅 Google 캘린더에 추가',fn:()=>meetGcal(m)}); if(S.apps.mail) b.push({label:'✉️ 확인 메일 쓰기',fn:()=>meetMail(m)}); return b; }
+async function appsChat(){ await say(`지금 <b>${appsOn()}개</b> 앱이 연결돼 있어요. ${APPS.filter(a=>S.apps[a.id]).map(a=>a.name+(a.id==='map'?`(${S.apps.map==='naver'?'네이버 지도':'카카오맵'})`:'')).join(', ')||'연결된 앱이 없어요'}.`);
+  quick([{label:'연결된 앱 관리하기',fn:()=>appsSheet()}]); }
+function appsSheet(){
+  const el=document.getElementById('sheet');
+  const draw=()=>{ el.innerHTML=`<div class="dim"></div><div class="sh" role="dialog" aria-label="연결된 앱"><div class="grab"></div>
+    <div class="sh-h"><div><small>포캣이 대신 열어 드려요</small><h3>연결된 앱</h3></div><button class="x" aria-label="닫기">닫기</button></div>
+    <div class="sh-b">${APPS.map(a=>`<div class="app"><span class="aic">${a.ic}</span><div><b>${a.name}</b><small>${a.d}</small>
+        ${a.opt&&S.apps[a.id]?`<div class="seg">${a.opt.map(([v,l])=>`<button data-o="${v}" class="${S.apps[a.id]===v?'on':''}">${l}</button>`).join('')}</div>`:''}</div>
+        <button class="tg${S.apps[a.id]?' on':''}" data-id="${a.id}" role="switch" aria-checked="${!!S.apps[a.id]}" aria-label="${a.name} 연결"><i></i></button></div>`).join('')}
+      <p class="sub-h">준비 중</p>${SOON.map(a=>`<div class="app off"><span class="aic">${a.ic}</span><div><b>${a.name}</b><small>${a.d}</small></div><span class="soon">준비 중</span></div>`).join('')}
+      <p class="fine">로그인 없이 각 앱의 공식 링크로 열어요. 포캣은 장소와 일정 이름만 넘기고, 프로필 같은 개인 정보는 보내지 않아요.</p></div></div>`;
+    el.classList.add('on');
+    const close=()=>{ el.classList.remove('on'); setTimeout(()=>el.innerHTML='',250); if(S.tab==='event') go('event'); };
+    el.querySelector('.dim').onclick=close; el.querySelector('.x').onclick=close;
+    el.querySelectorAll('.tg').forEach(b=>b.onclick=()=>{ const a=APPS.find(x=>x.id===b.dataset.id), on=!S.apps[a.id];
+      S.apps[a.id]=on?(a.opt?a.opt[0][0]:true):false; saveApps(); addLog(`${a.name} ${on?'연결':'연결 해제'}`); if(on) toast(`${a.name}을 연결했어요`,a.d); draw(); });
+    el.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{ S.apps.map=b.dataset.o; saveApps(); draw(); });
+  };
+  draw();
+}
+
 // ---------- 시작 ----------
 shell();
-window.__pocat={S,G,match,askTime,isNextQ,onboarding,renderEvent,myAgenda,PEOPLE,plan,ALL,TYPES,STARTS,request,bookItems,freeSlots,demoEvents,calendar,invite,ics:makeICS};
+window.__pocat={S,G,match,appsSheet,routeURL,gcalURL,askTime,isNextQ,onboarding,renderEvent,myAgenda,PEOPLE,plan,ALL,TYPES,STARTS,request,bookItems,freeSlots,demoEvents,calendar,invite,ics:makeICS};
 
 })();
 </script>
