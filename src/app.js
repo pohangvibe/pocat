@@ -48,7 +48,7 @@ const vwhy=v=>(v.why&&v.why.ko)||(v.ko&&v.ko.why)||'';
 const vlink=v=>v.kakao?`https://place.map.kakao.com/${v.kakao}`:(v.b&&v.b.kakaoUrl)?v.b.kakaoUrl.replace('http://','https://'):`https://map.kakao.com/?q=${encodeURIComponent(vname(v))}`;
 const KEM={sight:'📍',food:'🍽',cafe:'☕',bar:'🍻',shop:'🛍',exp:'🎨'};
 const vem=v=>v.emoji||KEM[v.kind]||'📍';
-const perkOf=v=>PERKS[v.id]?PERKS[v.id][1]:null;
+const perkOf=v=>null; // 가게 제휴는 하지 않기로 함 (영업 비용이 제휴 수익보다 큼)
 const OUTDOOR=new Set(['yeongildae','spacewalk','canal','railforest','homigot','guryongpo-port','jusangjeolli','yeonorang','damupo','igari','naeyeonsan','songdo','guryongpo-street','gongjin-market','r-yacht']);
 const needsBooking=v=>v.kind==='exp'&&/예약/.test(vmenu(v));
 const ALL=VENUES.filter(v=>v.lat&&v.lng);
@@ -101,6 +101,7 @@ function score(v,o){
   if(v.kind==='food'&&o.dish) s+=vmenu(v).includes(o.dish)?4:0;
   if(o.sea) s+=vv[0]*1.2+(v.ocean?1:0);
   if(o.must&&o.must.includes(v.id)) s+=9;
+  if(o.famous&&FAMOUS.includes(v.id)) s+=4;
   if(v.night&&o.from>=1080) s+=0.6;
   return s+Math.random()*0.35;
 }
@@ -132,7 +133,7 @@ function plan(o){
         if((v.kind==='sight'&&has('sight')>=(full?5:3))||(v.kind==='food'&&has('food')>=foodCap)||(v.kind==='cafe'&&has('cafe')>=(full?2:1))||(['shop','exp','bar'].includes(v.kind)&&has(v.kind)>=1)) continue;
         if(full&&v.kind==='cafe'&&seq.length&&seq[seq.length-1].v.kind==='cafe') continue;
         if(full&&v.kind==='food'&&!mealDue) continue;
-        const mv=move(pos,v); if(mv.min>maxMove) continue;
+        const mv=move(pos,v); if(mv.min>maxMove&&!(full&&mv.min<=80&&((o.must&&o.must.includes(v.id))||(o.famous&&FAMOUS.includes(v.id))))) continue;
         const a=openAt(v,t+mv.min,d); if(a==null) continue;
         const st=Math.round(stayOf(v,o.pace)*(full&&['sight','exp','shop'].includes(v.kind)?1.3:1)); if(a+st>o.until) continue;
         const sc=score(v,o)-mv.min*0.11-(a-t-mv.min)*0.03-(o.taste&&o.taste.style==='walk'&&mv.mode==='taxi'?1.2:0)+(full&&v.night&&a>=1110?5:0)-(full&&v.night&&a<1050?6:0);
@@ -298,7 +299,7 @@ async function understand(t){
 const ASK=(...l)=>l.map(x=>({label:x}));
 const FAQ=[
   {pre:1,re:/^(안녕|하이|hi|hello|ㅎㅇ|반가)/i, a:()=>`안녕하세요, 포캣이에요. ${EVENT.name} 일정 사이 남는 시간만 알려 주시면 코스부터 예약까지 맡아 드릴게요.`, q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','점심시간에 행사장 근처 맛집 가고 싶어')},
-  {pre:1,re:/너 (누구|뭐야)|넌 누구|뭘 할 수|뭐 할 수|할 수 있는|기능|어떻게 써|사용법/, a:()=>'저는 MICE 행사 참가자 비서 포캣이에요.<br>· 다음 세션·장소 안내와 변경 알림<br>· 관심 분야가 맞는 참가자 추천과 미팅 요청<br>· 세션 사이·끝난 뒤 빈 시간에 맞춘 포항 코스<br>· 식당·택시·쏘카·숙소 예약 (하나씩 승인받고 진행해요)<br>· 비 오면 실내로, 다른 식당으로 같은 변경<br>무엇부터 맡겨 보시겠어요?', q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','동료 4명이랑 대게 회식 예약해 줘')},
+  {pre:1,re:/너 (누구|뭐야)|넌 누구|뭘 할 수|뭐 할 수|할 수 있는|기능|어떻게 써|사용법/, a:()=>'저는 MICE 행사 참가자 비서 포캣이에요.<br>· 다음 세션·장소 안내와 변경 알림<br>· 관심 분야가 맞는 참가자 추천과 미팅 요청<br>· 세션 사이·끝난 뒤 빈 시간에 맞춘 포항 코스<br>· 식당·택시·관광택시·숙소 예약 (하나씩 승인받고 진행해요)<br>· 비 오면 실내로, 다른 식당으로 같은 변경<br>무엇부터 맡겨 보시겠어요?', q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','동료 4명이랑 대게 회식 예약해 줘')},
   {re:/회식|단체|동료|팀원|일행|거래처|손님 (모시|접대)/, a:()=>'동료분들과 함께라면 인원만 알려 주세요. 단체 자리가 있는 식당 위주로 코스를 짜고 예약까지 맡아 드릴게요.', q:ASK('동료 4명이랑 대게 회식 예약해 줘','6명이서 고기 회식 예약해 줘')},
   {re:/영수증|법인카드|정산|출장비/, a:()=>'결제는 가게에서 직접 하시니까, 영수증도 그 자리에서 받으시면 돼요. 정산에 필요한 사항은 소속 기관 규정을 확인해 주세요.'},
   {re:/날씨|기온|춥|더워|덥|바람/, a:()=>'실시간 날씨는 아직 볼 수 없어서, 기상청 앱으로 한 번 확인해 주세요. 포항은 바닷바람이 세서 저녁엔 겉옷을 챙기시는 게 좋아요. 비 소식이 있으면 실내 코스로 바꿔 드릴게요.', q:ASK('비 오면 실내로 바꿔 줘','오늘 세션 끝나고 저녁 코스 짜 줘')},
@@ -307,7 +308,7 @@ const FAQ=[
   {re:/사진|포토|인스타|감성|야경/, a:()=>'사진이라면 스페이스워크(밤 조명), 영일대 해상누각, 구룡포 일본인가옥거리가 좋아요. 저녁 코스로 묶어 드릴까요?', q:ASK('스페이스워크 꼭 넣어서 저녁 코스 짜 줘','오늘 세션 끝나고 저녁 코스 짜 줘')},
   {re:/혼자|혼밥|1인/, a:()=>'혼자 오셨어도 괜찮아요. 1인 식사가 편한 곳 위주로 짜 드릴게요. 언제 시간이 되세요?', q:ASK('혼자 오늘 저녁 코스 짜 줘','혼자 기차 타기 전 3시간')},
   {re:/아이|애기|아기|가족|부모님|어르신/, a:()=>'가족과 함께라면 걷는 거리가 짧고 쉬어 갈 곳이 있는 코스가 좋아요. "느긋하게"라고 말씀해 주시면 장소 수를 줄여서 짜 드릴게요.', q:ASK('느긋하게 오늘 저녁 코스 짜 줘','내일 하루 느긋하게')},
-  {re:/얼마|가격|비용|돈|예산/, a:()=>'코스를 짜면 구간마다 택시비 예상값을 보여 드려요. 식당 가격은 가게마다 달라서 지도 링크에서 확인해 주세요. 포캣 패스 혜택이 있는 곳은 따로 표시해 둘게요.'},
+  {re:/얼마|가격|비용|돈|예산/, a:()=>'코스를 짜면 구간마다 택시비 예상값을 보여 드려요. 식당 가격은 가게마다 달라서 지도 링크에서 확인해 주세요.'},
   {pre:1,re:/서울|부산|경주|대구|제주|비행기|항공|기차표|ktx 예매|표 (끊|예매)/i, a:()=>'죄송해요, 그건 아직 제가 도와드릴 수 없어요. 지금은 포항 안에서 코스 짜기와 식당·택시·숙소 예약을 도와드릴 수 있어요.', q:ASK('오늘 세션 끝나고 저녁 코스 짜 줘','숙소도 잡아 줘')},
   {pre:1,re:/피곤|힘들|지쳤|졸려/, a:()=>'오늘 행사 일정 소화하시느라 고생 많으셨어요. 많이 걷지 않는 느긋한 저녁 코스로 짜 드릴까요?', q:ASK('느긋하게 오늘 저녁 코스 짜 줘','괜찮아')},
   {re:/^(응|ㅇㅇ|좋아|오케이|ok|그래|네|넵)$/i, a:()=>'좋아요! 무엇을 맡기실지 말씀해 주세요.'},
@@ -317,8 +318,10 @@ function faq(t,pre){ for(const f of FAQ) if((!pre||f.pre)&&f.re.test(t)) return 
 async function request(t,shown){
   if(!shown) me(t); quick([]); t=t.replace(/^@?포캣(아|야|님)?[,\s]*/,'')||t;
   if(wantsReschedule(t)){ await reschedule(t); return; }
+  if(/(유명한|대표|가 ?볼 ?만한|추천).{0,6}(관광지|명소|곳|데)/.test(t)&&!/코스|짜/.test(t)&&!(S.seq.length&&(swapReq(t).avoid||/가 ?보고 ?싶|위주|넣어|바꿔|다시|보다|말고|대신/.test(t)))){ await famousChat(); return; }
   if(/연결(된|한)? ?앱|앱 연(결|동)|연동|커넥터|connector/i.test(t)){ await appsChat(); return; }
   if(isNextQ(t)){ await eventAnswer(t); return; }
+  { const sw=swapReq(t); if(S.seq.length&&(sw.avoid||sw.famous)){ await applySwap(sw); return; } if(sw.famous) S.famous=true; }
   const u=await understand(t);
   if(!u.ai&&!S.seq.length){ const f=faq(t,true); if(f){ await say(f.a); if(f.q) quick(f.q); else nextQuick(); return; } }
   if(u.ai&&['info','chat','out_of_scope'].includes(u.intent)){ await say(esc(u.reply)); nextQuick(); return; }
@@ -366,6 +369,9 @@ async function flow(){
     quick(Object.entries(STARTS).map(([k,p])=>({label:p.name,fn:()=>{me(p.name);S.start=k;flow();}}))); return; }
   if(!S.people){ await say('몇 분이서 다니세요? 식당 자리를 잡을 때 필요해요.');
     quick([['혼자',1],['2명',2],['3명',3],['4명',4],['5명 이상',5]].map(([l,n])=>({label:l,fn:()=>{me(l);S.people=n;flow();}}))); return; }
+  if(!S.picked&&S.when!=='lunch'&&S.until-S.from>=150){ S.picked=true;
+    await say(S.must&&S.must.length?'꼭 가실 곳 말고도 더 담고 싶은 곳이 있는지 골라 주세요.':'먼저 포항의 대표 관광지를 보여 드릴게요. 가 보고 싶은 곳이 있으면 골라 주세요.');
+    const ids=await pickSights(); if(ids&&ids.length) S.must=[...new Set([...(S.must||[]),...ids])]; }
   await makePlan();
 }
 function setWhen(w){
@@ -374,7 +380,7 @@ function setWhen(w){
     if(f>=1260||f<480){ S.from=600; S.until=780; S.dayTrip=true; S.late=true; } else { S.from=f; S.until=Math.min(f+180,1380); S.late=false; } }
   else if(w==='eve'){ S.from=1080; S.until=1320; } else if(w==='lunch'){ S.from=720; S.until=810; } else { S.from=570; S.until=1260; }
 }
-function resetAll(){ Object.assign(S,{earlyEnd:false,slot:null,flowing:false,type:null,taste:null,pace:'calm',people:null,when:null,start:null,food:null,dish:null,sea:false,must:null,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],wantBook:false}); status('무엇이든 맡겨 주세요'); welcome(); }
+function resetAll(){ Object.assign(S,{earlyEnd:false,slot:null,flowing:false,type:null,taste:null,pace:'calm',people:null,when:null,start:null,food:null,dish:null,sea:false,must:null,famous:false,picked:false,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],wantBook:false}); status('무엇이든 맡겨 주세요'); welcome(); }
 
 // ---------- 코스 ----------
 const WHEN_LABEL=()=>S.when==='slot'&&S.slot?`${S.slot.dd?'내일':'오늘'} ${hm(S.from)}–${hm(S.until)}`:S.late?'내일 오전':S.dayTrip?'행사 다음 날 하루':S.when==='eve'?'오늘 저녁':S.when==='lunch'?'오늘 점심':'지금부터';
@@ -383,12 +389,15 @@ async function makePlan(){
   if(S.earlyEnd&&S.until>1260&&S.from<1200) S.until=1260;
   if(S.late) await say('지금은 늦은 시간이라 <b>내일 오전 10시부터 3시간</b> 기준으로 짤게요.');
   status('동선이랑 영업시간 확인하는 중',true); await sleep(1100);
-  S.seq=plan({type:S.type,taste:S.taste,pace:S.pace,people:S.people||1,from:S.from,until:S.until,start:STARTS[S.start],dayTrip:S.dayTrip,tomorrow:S.when==='slot'&&S.slot&&S.slot.dd===1,maxMove:(S.when==='lunch'||S.until-S.from<150)?12:0,food:S.food,dish:S.dish,sea:S.sea,must:S.must,rain:S.rain,bar:S.bar,cafe:S.cafe,ex:S.ex});
+  S.seq=plan({type:S.type,taste:S.taste,pace:S.pace,people:S.people||1,from:S.from,until:S.until,start:STARTS[S.start],dayTrip:S.dayTrip,tomorrow:S.when==='slot'&&S.slot&&S.slot.dd===1,maxMove:(S.when==='lunch'||S.until-S.from<150)?12:0,food:S.food,dish:S.dish,sea:S.sea,must:S.must,famous:S.famous,rain:S.rain,bar:S.bar,cafe:S.cafe,ex:S.ex});
   S.books=[]; status('무엇이든 맡겨 주세요'); S.busy=false;
   if(!S.seq.length){ await say('이 조건으로는 시간 안에 갈 수 있는 곳을 찾지 못했어요. 시간을 늘리거나 조건을 바꿔 보시겠어요?'); nextQuick(); return; }
   addLog(`${WHEN_LABEL()} 코스를 짰어요 (${S.seq.length}곳)`); document.getElementById('tdot').classList.add('on');
   const why=[]; why.push(S.type?`<b>${TYPES[S.type].name}</b> 취향`:'여러 취향 골고루'); if(S.rain) why.push('비 와도 괜찮은 실내 위주'); if(S.dish) why.push(`${S.dish} 식사`); else if(S.food) why.push(S.food==='meat'?'고기 식사':'해산물 식사');
   await say(`${why.join(' · ')} 기준으로 <b>${hm(S.until)}</b> 전에 끝나게 짰어요.`);
+  if(S.must&&S.must.length){ const inn=S.must.filter(id=>S.seq.some(x=>x.v.id===id)), out=S.must.filter(id=>!inn.includes(id));
+    if(inn.length) await say(`고르신 <b>${inn.map(id=>vname(V[id])).join(', ')}</b>${eul(vname(V[inn[inn.length-1]]))}${inn.length>1?' 모두':''} 넣었어요.${out.length?` ${out.map(id=>vname(V[id])).join(', ')}은 시간 안에 다녀오기 어려워서 이번엔 뺐어요.`:''}`,300);
+    else if(out.length) await say(`${out.map(id=>vname(V[id])).join(', ')}은 이 시간 안에 다녀오기 어려워서 넣지 못했어요. 행사 다음 날 하루 코스로 가 보시는 건 어떠세요?`,300); }
   const fit=tasteFit(); if(fit.length) await say('취향은 이렇게 반영했어요.<br>'+fit.map(x=>'· '+x).join('<br>'),300);
   planCard(); gsend({t:'plan',data:snap()});
   const it=bookItems();
@@ -412,7 +421,8 @@ function stopsHTML(seq,full){
     const pt=S.dayTrip&&seq.length>=5?partOf(x):''; const ph=pt&&pt!==lastPart?`<div class="part">${pt}</div>`:''; lastPart=pt||lastPart;
     const prev=i?ptOf(seq[i-1]):STARTS[S.start];
     const gap=x.arr-((i?seq[i-1].dep:S.from)+m.min);
-    const mv=`<div class="leg">${gap>=40?`<span class="free">☕ 자유 시간 ${gap}분 · 쉬거나 근처 산책</span>`:''}${m.mode==='walk'?`걸어서 ${m.min}분`:`택시 ${m.min}분 · ${won(m.cost)}`}${full&&m.mode==='taxi'&&S.apps.kakaot?` <button class="lk" data-taxi="${i}">🚕 카카오 T 호출</button>`:''}</div>`;
+    const tw=tourWin(), tour=tw&&m.mode==='taxi'&&(i?seq[i-1].dep:S.from)>=tw[0]&&(i?seq[i-1].dep:S.from)<tw[1];
+    const mv=`<div class="leg">${gap>=40?`<span class="free">☕ 자유 시간 ${gap}분 · 쉬거나 근처 산책</span>`:''}${m.mode==='walk'?`걸어서 ${m.min}분`:tour?`🚖 관광택시 ${m.min}분 · 대절 요금에 포함`:`택시 ${m.min}분 · ${won(m.cost)}`}${full&&m.mode==='taxi'&&!tour&&S.apps.kakaot?` <button class="lk" data-taxi="${i}">🚕 카카오 T 호출</button>`:''}</div>`;
     return ph+mv+`<div class="stop"><div class="tm">${hm(x.arr)}</div><div class="pin"><i></i></div><div class="bd">
       <b>${esc(vname(v))}</b><div class="m">${esc(vmenu(v)||({sight:'명소',cafe:'카페',bar:'술집',shop:'소품숍',exp:'체험'}[v.kind]||''))} · ${x.dep-x.arr}분</div>
       ${full&&vwhy(v)?`<p>${esc(vwhy(v))}</p>`:''}
@@ -432,7 +442,7 @@ function sheet(){
     <div class="sh-h"><div><small>${WHEN_LABEL()} 일정표</small><h3>${hm(S.seq[0].arr)} – ${hm(end)}</h3></div><button class="x" aria-label="닫기">닫기</button></div>
     <div class="sh-b"><div class="origin">${esc(STARTS[S.start].name)} 출발 · ${hm(S.from)}</div>${stopsHTML(S.seq,true)}
     <div class="cal2">${S.apps.gcal?'<button class="pri sm" id="gcal">📅 Google 캘린더에 추가</button>':''}<button class="${S.apps.gcal?'sec':'pri'} sm" id="ics">${S.apps.gcal?'다른 캘린더 (.ics)':'📅 내 캘린더에 추가'}</button></div>
-    <p class="fine">이동 시간과 택시비는 거리로 계산한 예상값이에요. 포캣 패스 혜택은 가게와 협의 전 시연용 예시예요.</p></div></div>`;
+    <p class="fine">이동 시간과 택시비는 거리로 계산한 예상값이에요. 관광택시 요금은 예약할 때 안내받아요.</p></div></div>`;
   el.classList.add('on');
   const close=()=>{ el.classList.remove('on'); setTimeout(()=>el.innerHTML='',250); };
   el.querySelector('.dim').onclick=close; el.querySelector('.x').onclick=close; el.querySelector('#ics').onclick=addToCalendar;
@@ -446,11 +456,20 @@ function sheet(){
 }
 
 // ---------- 예약: 되돌릴 수 없는 일은 하나씩 승인받기 ----------
+// 관광택시는 '하루를 맡기는' 시간제 해설 투어, 일반 택시는 '한 구간 이동'. 하루 풀코스에서 택시 구간이 2번 이상이면 앞 5시간은 관광택시로.
+const legDep=i=>i?S.seq[i-1].dep:S.from;
+function tourWin(){ if(!S.dayTrip||S.until-S.from<480||!S.seq.length) return null;
+  const deps=S.seq.map((x,i)=>x.mv.mode==='taxi'?legDep(i):null).filter(v=>v!=null); if(deps.length<3) return null;
+  let best=null; for(const d of deps){ const s0=Math.max(S.from,Math.min(Math.floor((d-10)/10)*10,S.until-300)), n=deps.filter(v=>v>=s0&&v<s0+300).length; if(!best||n>best.n) best={s:s0,n}; }
+  return best.n>=2?[best.s,best.s+300]:null; }
 function bookItems(){
   const it=[], seq=S.seq, n=S.people||1, taxis=seq.filter(x=>x.mv.mode==='taxi');
-  if(S.dayTrip&&taxis.length>=2) it.push({key:'socar',k:'socar',title:'차량 대여 · 쏘카',what:`${hm(S.from)}–${hm(S.until)} 동안 쏘카를 빌리려고 해요`,rows:[['장소',`${STARTS[S.start].name} 근처 쏘카존`],['이유',`택시 ${taxis.length}번 타는 것보다 편해요`]],time:S.from-1});
-  else if(taxis.length){ const x=taxis[0], i=seq.indexOf(x), from=i?vname(seq[i-1].v):STARTS[S.start].name;
-    it.push({key:'taxi',k:'taxi',title:'택시 호출 · 포항 관광택시',what:`${hm(x.arr-x.mv.min)}에 출발하는 택시를 부르려고 해요`,rows:[['경로',`${from} → ${vname(x.v)}`],['예상 요금',won(x.mv.cost)]],time:x.arr-x.mv.min}); }
+  const tw=tourWin();
+  if(tw){ const inTour=seq.filter((x,i)=>x.mv.mode==='taxi'&&legDep(i)>=tw[0]&&legDep(i)<tw[1]), i0=seq.indexOf(inTour[0]), pick=i0?vname(seq[i0-1].v):STARTS[S.start].name;
+    it.push({key:'tour',k:'tour',pick,title:'관광택시 예약 · 타보소 관광',what:`${hm(tw[0])}–${hm(tw[1])} 5시간 동안 해설 관광택시를 예약하려고 해요`,
+      rows:[['이용 방식','시간제 대절 · 기사님이 코스를 따라 이동하며 해설'],['탑승',pick],['이동',`택시 구간 ${inTour.length}번을 관광택시로`],['예약','하루 전 사전 예약이 원칙이에요'],['요금','3·5시간 요금제 · 예약할 때 안내받아요']],time:tw[0]-1}); }
+  seq.forEach((x,i)=>{ if(x.mv.mode!=='taxi'||(tw&&legDep(i)>=tw[0]&&legDep(i)<tw[1])) return; const from=i?vname(seq[i-1].v):STARTS[S.start].name;
+    it.push({key:'taxi-'+x.v.id,k:'taxi',title:'택시 호출 · 타보소',what:`${hm(legDep(i))}에 출발하는 택시를 부르려고 해요`,rows:[['경로',`${from} → ${vname(x.v)}`],['예상 요금',won(x.mv.cost)],['호출 앱','타보소 (포항 공공 택시 앱)']],time:legDep(i)}); });
   for(const x of seq){ const v=x.v;
     if(v.kind==='food') it.push({key:v.id,k:'food',v,title:`식당 예약 · ${vname(v)}`,what:`${hm(x.arr)}에 ${n}명 자리를 예약하려고 해요`,rows:[['메뉴',vmenu(v)]].concat(perkOf(v)?[['혜택',perkOf(v)]]:[]),time:x.arr});
     else if(needsBooking(v)) it.push({key:v.id,k:'exp',v,title:`체험 예약 · ${vname(v)}`,what:`${hm(x.arr)}에 ${n}명 체험을 예약하려고 해요`,rows:[['내용',vmenu(v)]],time:x.arr}); }
@@ -496,8 +515,8 @@ async function work(x){
   let steps, label;
   if(x.k==='food'||x.k==='exp'){ label=`${vname(x.v)}에 전화하는 중`;
     steps=[['포캣','안녕하세요, AI 비서 포캣입니다. 예약 문의드려요.'],['가게','네, 말씀하세요.'],['포캣',`오늘 ${t}에 ${n}명 가능할까요?`],['가게','네, 가능합니다. 성함 남겨 주세요.'],['포캣','예약자 이름은 문자로 보내 드릴게요. 감사합니다!']]; }
-  else if(x.k==='taxi'){ label='관광택시 배차 요청하는 중'; steps=[[null,'근처 관광택시 찾는 중…'],[null,'기사님 2분 거리에서 확인했어요'],[null,`${t} 출발로 배차 요청 보냄`]]; }
-  else if(x.k==='socar'){ label='쏘카 차량 찾는 중'; steps=[[null,'가까운 쏘카존 찾는 중…'],[null,'차량 상태와 대여 시간 확인'],[null,'대여 예약 요청 보냄']]; }
+  else if(x.k==='taxi'){ label='타보소로 택시 부르는 중'; steps=[[null,'타보소에서 근처 택시 찾는 중…'],[null,'기사님 3분 거리에서 확인했어요'],[null,`${t} 출발로 호출 보냄`]]; }
+  else if(x.k==='tour'){ label='타보소 관광택시 예약하는 중'; steps=[[null,'관광택시 예약 가능 시간 확인 중…'],[null,'해설 가능한 기사님 일정 확인'],[null,`${x.pick} ${hm(x.time+1)} 픽업으로 5시간 예약 요청 보냄`]]; }
   else if(x.k==='meet'){ label=`${x.name}님께 미팅 요청 보내는 중`; steps=[[null,'내 관심 분야와 미팅 목적을 정리해 보냄'],[null,`${x.name}님이 요청을 확인했어요`],[null,`${x.dd?'내일 ':''}${t} 미팅을 수락했어요 (시연)`]]; }
   else { label=`${x.name} 빈방 확인하는 중`; steps=[[null,'오늘 밤 빈방 확인 중…'],[null,'체크인 시간 확인'],[null,'1박 예약 요청 보냄']]; }
   h.textContent=label; status(label,true);
@@ -514,7 +533,7 @@ let toastT; function toast(title,sub){ const el=document.getElementById('toast')
   el.classList.add('on'); if(navigator.vibrate&&navigator.userActivation&&navigator.userActivation.hasBeenActive) try{navigator.vibrate(12);}catch(e){} clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),2800); el.onclick=()=>{ el.classList.remove('on'); go('trip'); }; }
 async function hotel(){
   const H=[{name:'라한호텔 포항',m:'영일대 해변 앞 · 바다 전망'},{name:'포항 스테이호텔',m:'행사장 옆 · 원도심 가까움'}];
-  await say('오늘 밤 묵으실 곳을 두 군데 찾았어요. 어디로 잡아 드릴까요? 빈방과 요금은 제휴 후 실시간으로 보여 드릴 예정이에요.');
+  await say('오늘 밤 묵으실 곳을 두 군데 찾았어요. 어디로 잡아 드릴까요? 빈방과 요금은 숙소 예약 서비스와 연동하면 실시간으로 보여 드릴 수 있어요.');
   quick(H.map(h=>({label:h.name,fn:()=>{ me(h.name); approvals([{key:'hotel-'+h.name,k:'hotel',name:h.name,title:`숙소 예약 · ${h.name}`,what:`오늘 밤 ${h.name} 1박을 예약하려고 해요`,rows:[['위치',h.m],['결제','체크인할 때 직접']],time:0}]); }})).concat([{label:'괜찮아',fn:()=>{me('괜찮아');say('알겠어요!').then(nextQuick);}}]));
 }
 
@@ -606,7 +625,7 @@ function renderIdeas(){
   I.push({ic:'🍱',t:'점심시간 행사장 근처 맛집',d:'1시간 반 안에 다녀올 수 있는 곳만',say:'점심시간에 행사장 근처 맛집 가고 싶어'});
   I.push({ic:'🚉',t:'폐막 후 기차 타기 전 3시간',d:'포항역까지 시간 맞춰 돌아와요',say:'폐막하고 기차 타기 전 3시간 놀래'});
   I.unshift({ic:'🌅',t:'행사 다음 날 하루 풀코스',d:'09:30 출발 · 점심·저녁·야경까지 21시 마무리',say:'행사 다음 날 포항 하루 풀코스 짜 줘'});
-  I.push({ic:'🌊',t:'다음 날 호미곶 바다 코스',d:'해 뜨는 곳까지, 쏘카 타고',say:'행사 다음 날 하루 호미곶 바다 보러 가고 싶어'});
+  I.push({ic:'🌊',t:'다음 날 호미곶 바다 코스',d:'해 뜨는 곳까지, 해설 관광택시로',say:'행사 다음 날 하루 호미곶 바다 보러 가고 싶어'});
   const el=document.createElement('section'); el.className='page';
   el.innerHTML=`<h2 class="pg-t">아이디어</h2><p class="pg-s">행사 일정에 맞춰 포캣이 먼저 제안하는 일이에요. 누르면 바로 맡길 수 있어요.</p>
     <div class="ideas">${I.map((x,i)=>`<button data-i="${i}"><span class="ic">${x.ic}</span><span><b>${x.t}</b><small>${x.d}</small></span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}</div>`;
@@ -819,6 +838,7 @@ function myAgenda(dd=0){ return [...PROGRAM.filter(x=>S.agenda.has(x.id)).map(x=
   ...S.meets.filter(m=>m.dd===dd).map(m=>({id:'m-'+m.id,s:m.s,e:m.e,t:`🤝 미팅 · ${m.name}`,r:'lounge',room:ROOMS.lounge,meet:1}))].sort((a,b)=>a.s-b.s); }
 const walkMin=(a,b)=>!a||!b?3:a===b?1:a.f===b.f?2:4;
 function nowNext(){ const now=NOW(), ag=myAgenda(0); return {now,cur:ag.find(x=>x.s<=now&&now<x.e),nxt:ag.find(x=>x.s>now),ag}; }
+const eul=w=>{ const c=w.trim().replace(/[)\]]$/,'').slice(-1).charCodeAt(0); return c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28?'을':'를'; };
 const iye=w=>{ const c=w.trim().slice(-1).charCodeAt(0); return c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28?'이에요':'예요'; };
 function isNextQ(t){ const x=t.replace(/\s+/g,' ');
   if(/코스|짜\s?줘|여행|맛집|예약|관광|놀/.test(x)) return false;
@@ -997,7 +1017,7 @@ const APPS=[
   {id:'kakaot',ic:'🚕',name:'카카오 T',d:'택시 구간에서 호출 화면을 바로 열어요'},
   {id:'mail',ic:'✉️',name:'메일',d:'미팅이 잡히면 보낼 메일 초안을 만들어 드려요'}
 ];
-const SOON=[{ic:'🗓️',name:'Google 캘린더 일정 읽기',d:'지금은 행사 일정으로 빈 시간을 찾아요'},{ic:'💬',name:'카카오톡 공유',d:'코스·미팅을 카톡 카드로 보내기'},{ic:'💼',name:'링크드인',d:'미팅 상대와 프로필 교환'}];
+const SOON=[{ic:'🚖',name:'타보소',d:'포항 공공 택시 호출·관광택시 예약 연동'},{ic:'🗓️',name:'Google 캘린더 일정 읽기',d:'지금은 행사 일정으로 빈 시간을 찾아요'},{ic:'💬',name:'카카오톡 공유',d:'코스·미팅을 카톡 카드로 보내기'},{ic:'💼',name:'링크드인',d:'미팅 상대와 프로필 교환'}];
 S.apps=(()=>{ try{ const a=JSON.parse(localStorage.getItem('pocatApps')||'null'); if(a&&typeof a==='object') return a; }catch(e){} return {gcal:true,map:'kakao',kakaot:true,mail:true}; })();
 const saveApps=()=>{ try{ localStorage.setItem('pocatApps',JSON.stringify(S.apps)); }catch(e){} };
 const appsOn=()=>APPS.filter(a=>S.apps[a.id]).length;
@@ -1047,6 +1067,43 @@ function appsSheet(){
   draw();
 }
 
+// ---------- 포항 대표 관광지 고르기 (코스를 짜기 전에 먼저 보여 주기) ----------
+const FAMOUS=['homigot','spacewalk','yeongildae','jukdo','guryongpo-street','canal','igari','naeyeonsan','railforest','songdo'];
+const FAM_TAG={homigot:'해가 가장 먼저 뜨는 곳 · 상생의 손',spacewalk:'롤러코스터 모양 하늘 산책로',yeongildae:'바다 위 누각과 제철소 야경',jukdo:'포항 최대 수산시장 · 물회·대게',
+  'guryongpo-street':'1920년대 일본인 가옥 거리','canal':'운하 크루즈 · 도심 물길 산책',igari:'바다 위 닻 모양 전망대',naeyeonsan:'보경사와 12폭포 계곡',railforest:'옛 철길 숲길 · 불의 정원',songdo:'조용한 도심 해변 · 야경'};
+const FAM_EM={homigot:'🌅',spacewalk:'🎢',yeongildae:'🏖️',jukdo:'🐟',  'guryongpo-street':'🏮',canal:'🚤',igari:'⚓',naeyeonsan:'⛰️',railforest:'🌳',songdo:'🌊'};
+function famousFor(){ const d=(S.dayTrip||S.late||(S.when==='slot'&&S.slot&&S.slot.dd===1))?tomorrow():today(), long=S.until-S.from>=360, lim=long?80:30;
+  return FAMOUS.map(id=>V[id]).filter(v=>v&&(long||!v.day)).map(v=>({v,mv:move(STARTS[S.start],v)})).filter(x=>{ if(x.mv.min>lim) return false; for(let t=S.from+x.mv.min;t<=S.until-60;t+=30){ const at=openAt(x.v,t,d); if(at!=null&&at+40<=S.until) return true; } return false; }); }
+function pickSights(){ return new Promise(res=>{
+  const list=famousFor(); if(list.length<2){ res(null); return; }
+  const sel=new Set(S.must||[]);
+  const c=card(`<div class="art fam"><div class="art-h"><small>포항 대표 관광지 · ${WHEN_LABEL()}</small><h3>가 보고 싶은 곳이 있으세요?</h3><p>${esc(STARTS[S.start].name)}에서 시간 안에 다녀올 수 있는 곳만 골랐어요. 최대 3곳</p></div>
+    <div class="famg">${list.map(({v,mv})=>`<button type="button" data-id="${v.id}" class="${sel.has(v.id)?'on':''}"><span class="fe">${FAM_EM[v.id]||'📍'}</span><b>${esc(vname(v))}</b><small>${esc(FAM_TAG[v.id]||'')}</small><em>${mv.mode==='walk'?`걸어서 ${mv.min}분`:`택시 ${mv.min}분`}${v.night?' · 야경':''}</em></button>`).join('')}</div>
+    <div class="art-b"><button class="open auto">포캣이 골라 줘</button><button class="open go" disabled>이 곳들 넣어서 짜 줘</button></div></div>`);
+  const go=c.querySelector('.go'), sync=()=>{ go.disabled=!sel.size; go.textContent=sel.size?`${sel.size}곳 넣어서 짜 줘`:'이 곳들 넣어서 짜 줘'; };
+  c.querySelectorAll('.famg button').forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(sel.has(id)) sel.delete(id); else { if(sel.size>=3) return; sel.add(id); } b.classList.toggle('on',sel.has(id)); sync(); });
+  const end=v=>{ c.querySelectorAll('button').forEach(b=>b.disabled=true); res(v); };
+  c.querySelector('.auto').onclick=()=>{ me('포캣이 골라 줘'); end([]); };
+  go.onclick=()=>{ const ids=[...sel]; me(ids.map(id=>vname(V[id])).join(', ')+' 가고 싶어'); end(ids); };
+  sync(); quick([]);
+}); }
+// "사진보다는 유명한 관광지", "체험 말고 명소" 같은 바꾸기 요청
+const AVOID=[[/사진|포토|인생샷/,'사진 찍는 곳',v=>v.id==='r-photoism'||v.art==='ic_camera'],[/체험|공방|클래스|만들기/,'체험',v=>v.kind==='exp'],[/쇼핑|소품|구경 ?가게|기념품/,'소품 가게',v=>v.kind==='shop'],[/미술관|박물관|전시/,'전시관',v=>['steel-art','lighthouse-museum','robolife','warship'].includes(v.id)],[/시장/,'시장',v=>['jukdo','gongjin-market'].includes(v.id)]];
+function swapReq(t){ const out={};
+  const neg=/(보다(는|은)?|보단|말고|빼|대신|싫|별로|안 ?가고|안 ?갈|없이)/;
+  for(const [re,label,fn] of AVOID){ const m=t.match(new RegExp('('+re.source+')[^,.!?]{0,10}'+neg.source)); if(m) (out.avoid=out.avoid||[]).push({label,fn}); }
+  if(/유명한|유명 (관광지|명소)|대표 ?(관광지|명소)|랜드마크|명소|관광지|꼭 가 ?봐야|핫플/.test(t)) out.famous=true;
+  return out; }
+async function applySwap(x){ const ch=[];
+  if(x.avoid){ for(const a of x.avoid){ ALL.filter(a.fn).forEach(v=>S.ex.add(v.id)); ch.push(`${a.label}은 빼고`); } }
+  if(x.famous){ S.famous=true; ch.push('포항 대표 관광지 위주로'); }
+  await say(`네, ${ch.join(' ')} 다시 짤게요.`); await makePlan(); }
+async function famousChat(){ const keep=[S.when,S.from,S.until,S.dayTrip,S.start];
+  if(!S.when) setWhen('day'); if(!S.start) S.start='venue';
+  await say('포항에 오셨다면 이런 곳들이 유명해요. 마음에 드는 곳을 고르시면 그곳을 넣어서 코스를 짜 드릴게요.');
+  S.picked=true; const ids=await pickSights();
+  if(ids&&ids.length){ S.must=ids; [S.when,S.from,S.until,S.dayTrip,S.start]=keep; if(!S.when) S.when=null; flow(); }
+  else { [S.when,S.from,S.until,S.dayTrip,S.start]=keep; await say('좋아요, 그럼 제가 골라서 짤게요.'); flow(); } }
 // ---------- 시작 ----------
 shell();
-window.__pocat={S,G,match,appsSheet,routeURL,gcalURL,askTime,isNextQ,onboarding,renderEvent,myAgenda,PEOPLE,plan,ALL,TYPES,STARTS,request,bookItems,freeSlots,demoEvents,calendar,invite,ics:makeICS};
+window.__pocat={S,G,match,swapReq,famousFor,appsSheet,routeURL,gcalURL,askTime,isNextQ,onboarding,renderEvent,myAgenda,PEOPLE,plan,ALL,TYPES,STARTS,request,bookItems,freeSlots,demoEvents,calendar,invite,ics:makeICS};
