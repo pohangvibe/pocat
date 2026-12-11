@@ -1132,7 +1132,7 @@ async function nearby(type,opt={}){
   await say(`${o.name}에서 가까운 ${label} <b>${items.length}곳</b>이에요. 한국관광공사 데이터에서 방금 찾아봤어요.`);
   const from={name:o.name==='행사장'?STARTS.venue.name.replace(/^행사장 \(|\)$/g,''):'현재 위치',lat:o.lat,lng:o.lng};
   const c=card(`<div class="art near"><div class="art-h"><small>${ic} ${esc(o.name)} 주변 ${label} · 반경 ${fmtD(radius)}</small></div>
-    <div class="nl">${items.map((x,i)=>`<div class="ni">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="nimg">${ic}</span>`}<div><b>${esc(x.title)}</b><small>${fmtD(x.dist)} · ${x.dist<=1200?`걸어서 ${Math.max(2,Math.round(x.dist*1.3/75))}분`:`택시 ${Math.round(5+x.dist*1.3/400)}분`}</small><small class="ad">${esc(x.addr)}</small></div>
+    <div class="nl">${items.map((x,i)=>`<div class="ni">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=nimg>${ic}</span>'">`:`<span class="nimg">${ic}</span>`}<div><b>${esc(x.title)}</b><small>${fmtD(x.dist)} · ${x.dist<=1200?`걸어서 ${Math.max(2,Math.round(x.dist*1.3/75))}분`:`택시 ${Math.round(5+x.dist*1.3/400)}분`}</small><small class="ad">${esc(x.addr)}</small></div>
       ${S.apps.map&&x.lat?`<a class="lk" href="${routeURL(from,{name:x.title,lat:x.lat,lng:x.lng})}" target="_blank" rel="noopener">길찾기</a>`:''}</div>`).join('')}</div>
     <p class="src">출처: 한국관광공사 TourAPI · 실시간 조회 · 사진은 공공누리 이용 조건에 따름</p></div>`);
   quick(nearChips(type,opt)); }

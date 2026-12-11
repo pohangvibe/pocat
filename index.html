@@ -19,7 +19,7 @@
 <meta property="og:image" content="https://pohangvibe.github.io/pocat/assets/icon-512.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-:root{--ink:#121418;--sub:#6E737D;--mute:#A0A5AE;--line:#ECEEF1;--soft:#F4F5F7;--bg:#FFFFFF;--acc:#13A36F;--acc-soft:#E4F6EE;--acc-ink:#0B5C3F;--warn:#B76E00;--warn-soft:#FFF3DC;--me:#0C8A5B;--top:env(safe-area-inset-top)}
+:root{--ink:#121418;--sub:#6E737D;--mute:#A0A5AE;--line:#ECEEF1;--soft:#F4F5F7;--bg:#FFFFFF;--acc:#F2B705;--acc-soft:#FFF4D1;--acc-ink:#7A5600;--warn:#B76E00;--warn-soft:#FFF3DC;--me:#F2B705;--top:env(safe-area-inset-top)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overscroll-behavior:none}
 body{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;background:#EEF0F2;color:var(--ink);-webkit-font-smoothing:antialiased;word-break:keep-all;letter-spacing:-.01em}
@@ -72,7 +72,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .msg.cat.grp{margin-bottom:0}
 .av-sp{width:30px;flex:none}
 .msg.cat .av.sm,.av.sm{width:30px;height:30px}
-.msg.me .bub{background:var(--me);color:#fff;border-bottom-right-radius:6px}
+.msg.me .bub{background:var(--me);color:#121418;border-bottom-right-radius:6px}
 .msg.wide{padding-left:38px}
 .bub b{font-weight:700}
 .msg.wide{display:block;margin:6px 0}
@@ -95,7 +95,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .sugg .ic,.ideas .ic{width:36px;height:36px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:18px;flex:none}
 .sugg b,.ideas b{display:block;font-size:15px;font-weight:600}
 .sugg small,.ideas small{display:block;font-size:12.5px;color:var(--sub);margin-top:2px}
-.quiz-link{margin-top:16px;font-size:13.5px;font-weight:600;color:var(--acc)}
+.quiz-link{margin-top:16px;font-size:13.5px;font-weight:600;color:var(--acc-ink)}
 
 /* 입력 */
 .dock{padding:6px 12px 10px;background:#fff}
@@ -110,7 +110,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .inp{border:1px solid var(--line);background:#fff}
 .inp:focus-within{border-color:#CFD4DA}
 .inp button{width:34px;height:34px;border-radius:50%;background:#D5D9DE;color:#fff;display:grid;place-items:center;flex:none;transition:background .15s,transform .12s}
-.inp button.on{background:var(--me)}
+.inp button.on{background:var(--me);color:#121418}
 .inp button:active{transform:scale(.9)}
 .inp button svg{width:18px;height:18px;stroke-width:2.2}
 
@@ -128,7 +128,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 /* 일정표 카드 (아티팩트) */
 .art{border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.03)}
 .art-h{padding:16px 16px 12px}
-.art-h small{font-size:12px;font-weight:600;color:var(--acc)}
+.art-h small{font-size:12px;font-weight:600;color:var(--acc-ink)}
 .art-h h3{font-size:22px;font-weight:700;margin-top:2px;letter-spacing:-.02em}
 .art-h p{font-size:13px;color:var(--sub);margin-top:3px}
 .mini{padding:2px 16px 12px;display:flex;flex-direction:column;gap:7px}
@@ -148,7 +148,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .stop .bd b{font-size:15px;font-weight:600}
 .stop .m{font-size:13px;color:var(--sub);margin-top:2px}
 .stop p{font-size:13.5px;color:#41464F;line-height:1.55;margin-top:6px}
-.stop a{display:inline-block;font-size:12.5px;font-weight:600;color:var(--acc);text-decoration:none;margin-top:6px}
+.stop a{display:inline-block;font-size:12.5px;font-weight:600;color:var(--acc-ink);text-decoration:none;margin-top:6px}
 .perk{display:inline-block;font-size:12px;font-weight:600;color:var(--warn);background:var(--warn-soft);border-radius:8px;padding:3px 8px;margin-top:6px}
 
 /* 아래에서 올라오는 전체 일정 */
@@ -160,7 +160,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .sheet-wrap.on .sh{transform:none}
 .grab{width:38px;height:4px;border-radius:4px;background:#D9DCE1;margin:8px auto 0}
 .sh-h{display:flex;justify-content:space-between;align-items:flex-end;padding:12px 20px 12px;border-bottom:1px solid var(--line)}
-.sh-h small{font-size:12px;font-weight:600;color:var(--acc)}
+.sh-h small{font-size:12px;font-weight:600;color:var(--acc-ink)}
 .sh-h h3{font-size:22px;font-weight:700}
 .sh-h .x{font-size:14px;font-weight:600;color:var(--sub);padding:6px 4px}
 .sh-b{overflow-y:auto;touch-action:pan-y;padding:14px 20px calc(28px + env(safe-area-inset-bottom))}
@@ -193,7 +193,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .task li{font-size:13.5px;line-height:1.5;color:#41464F;animation:rise .2s ease-out}
 .task li em{font-style:normal;font-weight:700;color:var(--sub);margin-right:6px;font-size:12px}
 .task.fin ul{display:none}
-.task .ok{width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:800}
+.task .ok{width:22px;height:22px;border-radius:50%;background:var(--acc);color:#121418;display:grid;place-items:center;font-size:13px;font-weight:800}
 .task .cd{font-size:12px;font-weight:700;color:var(--acc-ink);background:var(--acc-soft);border-radius:6px;padding:2px 7px}
 .spin{width:18px;height:18px;border:2.5px solid #E2E5E9;border-top-color:var(--ink);border-radius:50%;animation:rot .8s linear infinite;flex:none}
 @keyframes rot{to{transform:rotate(360deg)}}
@@ -241,7 +241,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .ideas button svg{width:18px;height:18px;color:var(--mute);flex:none}
 
 /* ---------- 앱처럼: 시작 화면 · 알림 배너 ---------- */
-.splash{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,#E3F5EC 0%,#FFFFFF 70%);transition:opacity .4s,transform .4s}
+.splash{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,#FFF6DA 0%,#FFFFFF 70%);transition:opacity .4s,transform .4s}
 .splash .hero img{height:190px;animation:pop .6s cubic-bezier(.2,1.4,.4,1) both}
 .splash b{font-size:30px;font-weight:800;letter-spacing:-.03em;margin-top:14px;animation:rise .5s .15s both}
 .splash span{font-size:14px;color:var(--sub);margin-top:4px;animation:rise .5s .25s both}
@@ -263,7 +263,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 
 /* ---------- PC: 휴대폰 프레임 + 소개 ---------- */
 @media (min-width:900px) and (min-height:640px){
-  body{background:radial-gradient(1200px 700px at 75% 20%,#DDF3E8 0%,rgba(221,243,232,0) 60%),radial-gradient(900px 600px at 10% 90%,#FFF1D6 0%,rgba(255,241,214,0) 55%),#F4F6F8}
+  body{background:radial-gradient(1200px 700px at 75% 20%,#FFF1C7 0%,rgba(255,241,199,0) 60%),radial-gradient(900px 600px at 10% 90%,#FFF1D6 0%,rgba(255,241,214,0) 55%),#F4F6F8}
   .stage{display:flex;align-items:center;justify-content:center;gap:80px;height:100vh;padding:24px}
   .intro{display:block;max-width:360px}
   .intro-ic{width:72px;height:72px;border-radius:18px;box-shadow:0 8px 24px rgba(16,24,40,.12)}
@@ -295,7 +295,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 }
 
 /* 참가 중인 행사 표시 */
-.hello .evt{display:inline-block;margin:4px 0 2px;padding:5px 11px;border-radius:99px;background:#E8F6EF;color:var(--me);font-size:12.5px;font-weight:600}
+.hello .evt{display:inline-block;margin:4px 0 2px;padding:5px 11px;border-radius:99px;background:#FFF4D6;color:var(--acc-ink);font-size:12.5px;font-weight:600}
 
 /* 캘린더 카드 */
 .cal .mini .free{color:var(--acc-ink);font-weight:600;background:var(--acc-soft);margin:0 -8px;padding:5px 8px;border-radius:10px}
@@ -303,7 +303,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .cal-n{font-size:12px;color:var(--mute);padding:0 16px 14px}
 .art-b{display:flex;border-top:1px solid var(--line)}
 .art-b .open{border-top:0;flex:1}
-.art-b .open+.open{border-left:1px solid var(--line);color:var(--acc)}
+.art-b .open+.open{border-left:1px solid var(--line);color:var(--acc-ink)}
 .sh-b #ics{display:block;margin:16px auto 0}
 
 /* 그룹 대화 */
@@ -321,7 +321,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .namec.join{border:0;padding:0;margin-top:18px;width:100%;max-width:320px;background:none}
 
 /* 취향 진단 5문항 */
-.qn{font-size:11.5px;font-weight:700;color:var(--acc);letter-spacing:.02em}
+.qn{font-size:11.5px;font-weight:700;color:var(--acc-ink);letter-spacing:.02em}
 .qk.big{display:grid;grid-template-columns:28px 1fr;column-gap:10px;row-gap:1px}
 .qk.big>span{grid-row:span 2;font-size:20px;align-self:center}
 .qk.big b{font-size:14.5px;font-weight:600}
@@ -350,7 +350,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .ev.gap b{color:var(--acc-ink)}
 .star{width:34px;height:34px;border-radius:50%;font-size:19px;color:var(--mute);flex:none}
 .ev.on .star{color:#F5A524}
-.gbtn{flex:none;font-size:12.5px;font-weight:700;color:#fff;background:var(--acc);border-radius:99px;padding:7px 11px}
+.gbtn{flex:none;font-size:12.5px;font-weight:700;color:#121418;background:var(--acc);border-radius:99px;padding:7px 11px}
 /* 매칭 */
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
 .chips button{font-size:13.5px;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:#fff}
@@ -364,13 +364,13 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .pc-t{padding-bottom:12px;color:var(--acc-ink);font-weight:600}
 
 /* 처음 시작: 프로필 설정 */
-.onb{position:absolute;inset:0;z-index:55;background:linear-gradient(180deg,#E9F7F0 0%,#FFFFFF 45%);display:flex;flex-direction:column;padding:calc(28px + var(--top)) 22px max(22px,env(safe-area-inset-bottom));overflow-y:auto;animation:rise .25s ease-out;transition:opacity .3s}
+.onb{position:absolute;inset:0;z-index:55;background:linear-gradient(180deg,#FFF7E0 0%,#FFFFFF 45%);display:flex;flex-direction:column;padding:calc(28px + var(--top)) 22px max(22px,env(safe-area-inset-bottom));overflow-y:auto;animation:rise .25s ease-out;transition:opacity .3s}
 .onb.out{opacity:0;pointer-events:none}
 .onb-in{flex:1;display:flex;flex-direction:column}
 .onb-c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .onb-c h2{font-size:23px;font-weight:800;margin-top:14px;letter-spacing:-.02em}
 .onb-c p{font-size:15px;color:var(--sub);line-height:1.6;margin-top:8px}
-.onb .stp{font-size:12.5px;font-weight:700;color:var(--acc);margin-top:6px}
+.onb .stp{font-size:12.5px;font-weight:700;color:var(--acc-ink);margin-top:6px}
 .onb h3{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:6px 0 18px;line-height:1.3}
 .onb label{display:block;font-size:13px;font-weight:600;color:var(--sub);margin-bottom:14px}
 .onb label em{font-style:normal;font-weight:400;color:var(--mute);margin-left:4px}
@@ -390,16 +390,16 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .onb-b .pri{min-width:140px}
 .lnk{font-size:14px;color:var(--sub);padding:8px 4px;font-weight:600}
 .lnk.skip{align-self:center;margin-top:6px}
-.blk-h .lnk{font-size:13px;color:var(--acc);padding:0}
+.blk-h .lnk{font-size:13px;color:var(--acc-ink);padding:0}
 .mep{display:flex;gap:10px;align-items:center}
 .mep>div{flex:1;min-width:0;font-size:14.5px}
 .mep small{display:block;font-size:12.5px;color:var(--sub);margin-top:2px}
 .mep .pav{width:38px;height:38px}
 /* 프로필 시작 화면 v2 */
-.onb{background:radial-gradient(120% 60% at 50% 0%,#DDF3E8 0%,#F3FAF6 45%,#FFFFFF 75%)}
+.onb{background:radial-gradient(120% 60% at 50% 0%,#FFF1C7 0%,#FFFBF0 45%,#FFFFFF 75%)}
 .onb-hero{text-align:center;padding-top:8px}
-.onb-hero .evt{display:inline-block;font-size:12.5px;font-weight:700;color:var(--acc-ink);background:#fff;border:1px solid #CBEBD9;border-radius:99px;padding:6px 12px}
-.onb-cat{width:148px;height:148px;margin:18px auto 6px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 10px 30px rgba(20,120,80,.12)}
+.onb-hero .evt{display:inline-block;font-size:12.5px;font-weight:700;color:var(--acc-ink);background:#fff;border:1px solid #F5DFA0;border-radius:99px;padding:6px 12px}
+.onb-cat{width:148px;height:148px;margin:18px auto 6px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 10px 30px rgba(150,105,0,.12)}
 .onb-hero h2{font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1.28;margin-top:10px}
 .onb-hero p{font-size:13.5px;color:var(--sub);margin-top:6px}
 .onb-f{list-style:none;margin:24px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
@@ -455,7 +455,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .famg{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 14px 12px}
 .famg button{text-align:left;border:1px solid var(--line);border-radius:16px;padding:10px 11px;background:#fff;display:flex;flex-direction:column;gap:2px;position:relative}
 .famg button.on{border-color:var(--acc);background:var(--acc-soft);box-shadow:inset 0 0 0 1px var(--acc)}
-.famg button.on::after{content:'✓';position:absolute;top:8px;right:10px;font-weight:800;color:var(--acc)}
+.famg button.on::after{content:'✓';position:absolute;top:8px;right:10px;font-weight:800;color:var(--acc-ink)}
 .famg .fe{font-size:22px}
 .famg b{font-size:14px;line-height:1.3}
 .famg small{font-size:11.5px;color:var(--sub);line-height:1.4}
@@ -1831,7 +1831,7 @@ async function nearby(type,opt={}){
   await say(`${o.name}에서 가까운 ${label} <b>${items.length}곳</b>이에요. 한국관광공사 데이터에서 방금 찾아봤어요.`);
   const from={name:o.name==='행사장'?STARTS.venue.name.replace(/^행사장 \(|\)$/g,''):'현재 위치',lat:o.lat,lng:o.lng};
   const c=card(`<div class="art near"><div class="art-h"><small>${ic} ${esc(o.name)} 주변 ${label} · 반경 ${fmtD(radius)}</small></div>
-    <div class="nl">${items.map((x,i)=>`<div class="ni">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="nimg">${ic}</span>`}<div><b>${esc(x.title)}</b><small>${fmtD(x.dist)} · ${x.dist<=1200?`걸어서 ${Math.max(2,Math.round(x.dist*1.3/75))}분`:`택시 ${Math.round(5+x.dist*1.3/400)}분`}</small><small class="ad">${esc(x.addr)}</small></div>
+    <div class="nl">${items.map((x,i)=>`<div class="ni">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=nimg>${ic}</span>'">`:`<span class="nimg">${ic}</span>`}<div><b>${esc(x.title)}</b><small>${fmtD(x.dist)} · ${x.dist<=1200?`걸어서 ${Math.max(2,Math.round(x.dist*1.3/75))}분`:`택시 ${Math.round(5+x.dist*1.3/400)}분`}</small><small class="ad">${esc(x.addr)}</small></div>
       ${S.apps.map&&x.lat?`<a class="lk" href="${routeURL(from,{name:x.title,lat:x.lat,lng:x.lng})}" target="_blank" rel="noopener">길찾기</a>`:''}</div>`).join('')}</div>
     <p class="src">출처: 한국관광공사 TourAPI · 실시간 조회 · 사진은 공공누리 이용 조건에 따름</p></div>`);
   quick(nearChips(type,opt)); }
