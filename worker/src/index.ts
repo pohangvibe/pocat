@@ -3,11 +3,13 @@
 // 역할: 사용자의 자유로운 문장을 Claude가 이해해 "의도 + 조건(슬롯) + 짧은 대답" JSON으로 돌려준다.
 // 코스 짜기·영업시간 확인·예약 승인과 진행은 사이트의 정해진 코드가 맡는다 (AI가 예약을 직접 하지 않는다).
 import Anthropic from "@anthropic-ai/sdk";
+import { DurableObject } from "cloudflare:workers";
 
 interface Env {
   ANTHROPIC_API_KEY: string;
   MODEL: string;
   ALLOWED_ORIGINS: string;
+  ROOMS: DurableObjectNamespace<Room>;
 }
 
 // 사이트가 코스에 넣을 수 있는 장소 (사이트 app.js 의 MUST 목록과 같아야 한다)
@@ -32,7 +34,7 @@ const SCHEMA = {
   required: ["reply", "intent", "when", "start", "people", "food", "dish", "rain", "bar", "cafe", "pace", "until_hour", "until_minute", "sea", "must", "other"],
   properties: {
     reply: { type: "string", description: "포캣의 대답. 한국어 존댓말(해요체), 1~2문장, 이모지 없이" },
-    intent: { type: "string", enum: ["plan", "change", "book", "hotel", "quiz", "reset", "thanks", "info", "chat", "out_of_scope"] },
+    intent: { type: "string", enum: ["plan", "change", "book", "hotel", "quiz", "calendar", "invite", "reset", "thanks", "info", "chat", "out_of_scope"] },
     when: opt(["eve", "lunch", "now", "day"]),
     start: opt(["station", "lahan", "venue", "jukdo"]),
     people: { type: "integer", description: "인원. 모르면 0" },
@@ -63,6 +65,7 @@ const SYSTEM = `너는 "포캣"이야. MICE 행사(전시회, 학회, 해커톤,
 ## intent 고르는 법
 - plan: 새 코스를 원함 / change: 이미 있는 코스의 조건을 바꿈 / book: 예약을 맡기거나 진행하라고 함
 - hotel: 숙소를 잡아 달라고 함 / quiz: 취향 진단·테스트 / reset: 처음부터 다시 / thanks: 고맙다는 말
+- calendar: 캘린더·내 일정을 보고 빈 시간에 맞춰 달라고 함 / invite: 친구·동료를 초대해 같이 정하자고 함
 - info: 포항 여행 정보 질문 (교통, 날씨 대비, 한국어 표현, 명소 설명 등) / chat: 가벼운 잡담·감정 표현
 - out_of_scope: 포캣이 할 수 없는 일 (항공권, 다른 도시 예약, 여행과 무관한 일 등)
 
@@ -97,10 +100,55 @@ function cors(origin: string, env: Env): Record<string, string> {
 const json = (body: unknown, status: number, headers: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...headers } });
 
+// ---------- 그룹 대화방: 대화방 하나가 Durable Object 하나. 메시지를 모두에게 전달하고 최근 80개만 보관, 마지막 활동 48시간 뒤 삭제 ----------
+type RoomMsg = { t: string; from?: string; at?: number; [k: string]: unknown };
+type Att = { name: string; n: number; w: number };
+const KEEP_MS = 48 * 3600_000;
+export class Room extends DurableObject<Env> {
+  async fetch(req: Request): Promise<Response> {
+    const name = (new URL(req.url).searchParams.get("name") || "").trim().slice(0, 12) || "손님";
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ name, n: 0, w: Date.now() } satisfies Att);
+    server.send(JSON.stringify({ t: "hist", list: (await this.ctx.storage.get<RoomMsg[]>("h")) || [] }));
+    this.presence();
+    await this.ctx.storage.setAlarm(Date.now() + KEEP_MS);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  private open() { return this.ctx.getWebSockets().filter((w) => w.readyState === WebSocket.OPEN); }
+  private broadcast(m: unknown) { const s = JSON.stringify(m); for (const w of this.open()) { try { w.send(s); } catch { /* 끊긴 연결 */ } } }
+  private presence() { this.broadcast({ t: "presence", names: this.open().map((w) => (w.deserializeAttachment() as Att).name) }); }
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    if (typeof raw !== "string" || raw.length > 8000) return;
+    const a = ws.deserializeAttachment() as Att, now = Date.now();
+    if (now - a.w > 60_000) { a.w = now; a.n = 0; }
+    if (++a.n > 40) return; // 1분에 40개까지
+    ws.serializeAttachment(a);
+    let m: RoomMsg;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (!m || !["msg", "cat", "plan", "sys"].includes(String(m.t))) return;
+    const out: RoomMsg = { ...m, from: a.name, at: now };
+    const h = (await this.ctx.storage.get<RoomMsg[]>("h")) || [];
+    h.push(out); while (h.length > 80) h.shift();
+    await this.ctx.storage.put("h", h);
+    this.broadcast(out);
+    await this.ctx.storage.setAlarm(now + KEEP_MS);
+  }
+  async webSocketClose(ws: WebSocket, code: number) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* 이미 닫힘 */ } this.presence(); }
+  async webSocketError() { this.presence(); }
+  async alarm() { await this.ctx.storage.deleteAll(); }
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const origin = req.headers.get("Origin") || "";
     const h = cors(origin, env);
+    const room = new URL(req.url).pathname.match(/^\/room\/([a-z0-9]{6,16})$/);
+    if (room) {
+      if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426 });
+      if (!h["Access-Control-Allow-Origin"]) return new Response("origin", { status: 403 });
+      return env.ROOMS.get(env.ROOMS.idFromName(room[1])).fetch(req);
+    }
     if (req.method === "OPTIONS") return new Response(null, { status: h["Access-Control-Allow-Origin"] ? 204 : 403, headers: h });
     if (req.method !== "POST") return json({ error: "method" }, 405, h);
     if (!h["Access-Control-Allow-Origin"]) return json({ error: "origin" }, 403, h);

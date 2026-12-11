@@ -10,3 +10,12 @@ compatibility_flags = ["nodejs_compat"]
 MODEL = "claude-haiku-5-5"
 # 이 주소에서 온 요청만 받는다 (쉼표로 구분)
 ALLOWED_ORIGINS = "https://pohangvibe.github.io,http://localhost:8766"
+
+# 그룹 대화방 (친구와 같이 정하기)
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

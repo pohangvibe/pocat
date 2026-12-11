@@ -79,9 +79,9 @@ function score(v,o){
   return s+Math.random()*0.35;
 }
 function plan(o){
-  const d=o.dayTrip?tomorrow():today(), seq=[], used=new Set(), cnt={};
+  const d=(o.dayTrip||o.tomorrow)?tomorrow():today(), seq=[], used=new Set(), cnt={};
   let t=o.from, pos=o.start;
-  const maxStops=(o.pace==='calm'?3:5)+(o.dayTrip?2:0), maxMove=o.maxMove||(o.dayTrip?60:30);
+  const maxStops=(o.pace==='calm'?3:5)+(o.dayTrip?2:0)+(o.bar?1:0), maxMove=o.maxMove||(o.dayTrip?60:30);
   const MEALS=[[690,810],[1050,1200]];
   const pool=ALL.filter(v=>!o.ex.has(v.id)&&(o.dayTrip||!v.day));
   while(seq.length<maxStops){
@@ -89,7 +89,7 @@ function plan(o){
     const mealDue=!has('food')&&MEALS.some(([s,e])=>t>=s-40&&t<=e);
     let tiers;
     if(mealDue) tiers=[['food']];
-    else if(o.bar&&!has('bar')&&t>=Math.max(1140,o.until-120)) tiers=[['bar'],['sight','exp']];
+    else if(o.bar&&!has('bar')&&t>=Math.max(1140,o.until-160)) tiers=[['bar'],['sight','exp']];
     else if(o.cafe&&!has('cafe')) tiers=[['cafe'],['sight','exp','shop']];
     else if(has('food')&&!has('cafe')&&o.cafe!==false&&o.pace==='calm') tiers=[['cafe','sight','exp']];
     else if(has('food')&&t>=Math.max(1170,o.until-110)&&o.pace==='lively'&&!has('bar')&&o.bar!==false) tiers=[['bar','sight']];
@@ -153,7 +153,7 @@ function shell(){
       <button aria-label="보내기"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form></div>`;
   logEl=chatEl.querySelector('#log'); quickEl=chatEl.querySelector('#quick');
   const ti=chatEl.querySelector('#txt'), sb=chatEl.querySelector('#frm button'); const sync=()=>sb.classList.toggle('on',!!ti.value.trim()); ti.oninput=sync;
-  chatEl.querySelector('#frm').onsubmit=e=>{ setTimeout(sync);  e.preventDefault(); const i=chatEl.querySelector('#txt'); const v=i.value.trim(); if(!v||S.busy) return; i.value=''; request(v); };
+  chatEl.querySelector('#frm').onsubmit=e=>{ setTimeout(sync);  e.preventDefault(); const i=chatEl.querySelector('#txt'); const v=i.value.trim(); if(!v||S.busy) return; i.value=''; if(G.open&&!/포캣|@/.test(v)){ me(v); return; } request(v); };
   welcome(); go('chat');
 }
 function go(t){
@@ -163,7 +163,7 @@ function go(t){
   const pg=viewEl.querySelector('.page'); if(pg){ const ttl=pg.querySelector('.pg-t'); const bar=document.createElement('div'); bar.className='nbar'; bar.textContent=ttl?ttl.textContent:''; viewEl.prepend(bar);
     pg.onscroll=()=>bar.classList.toggle('on',pg.scrollTop>36); }
 }
-function status(text,busy){ statusEl.innerHTML=`<i></i><span>${esc(text)}</span>`; statusEl.classList.toggle('busy',!!busy); }
+function status(text,busy){ if(!busy&&text==='무엇이든 맡겨 주세요'&&G.open) text=groupLabel(); statusEl.innerHTML=`<i></i><span>${esc(text)}</span>`; statusEl.classList.toggle('busy',!!busy); }
 function addLog(text){ S.log.unshift({t:nowHM(),text}); }
 function scroll(){ requestAnimationFrame(()=>{ logEl.scrollTop=logEl.scrollHeight; }); }
 
@@ -173,19 +173,20 @@ function row(html,who){ const r=document.createElement('div'); r.className='msg 
   else r.innerHTML=html;
   logEl.appendChild(r); scroll(); return r; }
 const HIST=[]; const remember=(role,html)=>{ HIST.push({role,text:String(html).replace(/<br\s*\/?>/g,' ').replace(/<[^>]+>/g,'').slice(0,300)}); if(HIST.length>8) HIST.shift(); };
-function me(text){ clearWelcome(); remember('user',text); row(`<div class="bub">${esc(text)}</div>`,'me'); }
+function me(text){ clearWelcome(); remember('user',text); row(`<div class="bub">${esc(text)}</div>`,'me'); gsend({t:'msg',text}); }
 async function say(html,wait){ clearWelcome(); remember('assistant',html); const r=row('<div class="bub"><span class="typing"><i></i><i></i><i></i></span></div>','cat');
-  await sleep(wait!=null?wait:Math.min(850,300+html.length*5)); r.querySelector('.bub').innerHTML=html; scroll(); return r; }
+  await sleep(wait!=null?wait:Math.min(850,300+html.length*5)); r.querySelector('.bub').innerHTML=html; scroll(); gsend({t:'cat',html}); return r; }
 function card(html){ clearWelcome(); return row(html,'cat wide'); }
 function quick(list){ quickEl.innerHTML=''; for(const c of list){ const b=document.createElement('button'); b.className='qk'; b.textContent=c.label; b.onclick=()=>{ if(S.busy) return; c.fn?c.fn():request(c.say||c.label); }; quickEl.appendChild(b); } }
 
 const SUGG=[
+  {t:'캘린더 보고 빈 시간에 코스 짜 줘',d:'행사 일정 사이 빈 시간을 찾아 드려요',ic:'📅'},
   {t:'오늘 세션 끝나고 저녁 코스 짜 줘',d:'행사장 출발 · 18–22시',ic:'🌙'},
   {t:'동료 4명이랑 대게 회식 예약해 줘',d:'단체 자리 · 코스와 예약까지',ic:'🦀'},
-  {t:'점심시간에 행사장 근처 맛집 가고 싶어',d:'12:00–13:30 · 가까운 곳만',ic:'🍱'},
-  {t:'폐막하고 기차 타기 전 3시간 놀래',d:'포항역까지 시간 맞춰',ic:'🚉'}
+  {t:'점심시간에 행사장 근처 맛집 가고 싶어',d:'12:00–13:30 · 가까운 곳만',ic:'🍱'}
 ];
 function welcome(){
+  if(ROOM_IN&&!G.id){ joinScreen(); return; }
   logEl.innerHTML=`<div class="hello" id="hello">${avatar('xl')}
     <span class="evt">🎫 ${EVENT.name} 참가자용</span>
     <h2>안녕하세요, 포캣이에요</h2><p>행사 사이 남는 시간만 알려 주세요.<br>코스부터 식당·택시 예약까지 맡아 드릴게요.</p>
@@ -217,6 +218,8 @@ function parse(t){
   const mu=Object.keys(MUST).filter(k=>t.includes(k)).map(k=>MUST[k]); if(mu.length) u.must=mu;
   if(/숙소.*(잡|예약)|호텔.*(잡|예약)|묵을/.test(t)) u.hotel=true;
   if(/취향|진단|성향 테스트|여행 테스트/.test(t)) u.quiz=true;
+  if(/캘린더|달력|내 일정|일정 보고|빈 시간/.test(t)) u.calendar=true;
+  if(/친구.*(초대|같이|부르)|같이 정하|그룹/.test(t)) u.invite=true;
   if(/배고|뭐 먹|뭘 먹|맛집|먹을 (데|곳)|놀 (데|곳)|갈 (데|곳)|어디 갈|어디 가|볼 거|구경|심심|코스|일정|여행 (짜|계획)/.test(t)) u.plan=true;
   if(/처음|리셋|다시 시작/.test(t)) u.reset=true;
   if(/고마|감사|최고/.test(t)&&t.length<14) u.thanks=true;
@@ -236,7 +239,7 @@ async function askAI(t){
 function fromAI(a){
   const u={ai:true,intent:a.intent,reply:a.reply};
   const yn=v=>v==='yes'?true:v==='no'?false:undefined;
-  if(a.intent==='reset') u.reset=true; if(a.intent==='thanks') u.thanks=true; if(a.intent==='quiz') u.quiz=true; if(a.intent==='hotel') u.hotel=true; if(a.intent==='book') u.book=true; if(a.intent==='plan') u.plan=true;
+  if(a.intent==='reset') u.reset=true; if(a.intent==='thanks') u.thanks=true; if(a.intent==='quiz') u.quiz=true; if(a.intent==='hotel') u.hotel=true; if(a.intent==='book') u.book=true; if(a.intent==='plan') u.plan=true; if(a.intent==='calendar') u.calendar=true; if(a.intent==='invite') u.invite=true;
   if(a.when) u.when=a.when; if(a.start&&STARTS[a.start]) u.start=a.start; if(a.people>0) u.people=Math.min(10,a.people);
   if(a.food) u.food=a.food; if(a.dish) u.dish=String(a.dish).slice(0,10);
   const rn=yn(a.rain); if(rn!==undefined) u.rain=rn; const br=yn(a.bar); if(br!==undefined) u.bar=br; const cf=yn(a.cafe); if(cf!==undefined) u.cafe=cf;
@@ -273,14 +276,16 @@ const FAQ=[
   {re:/^(아니|괜찮아|됐어|ㄴㄴ|아니요|괜찮아요)$/, a:()=>'알겠어요. 필요하시면 언제든 불러 주세요!'},
 ];
 function faq(t,pre){ for(const f of FAQ) if((!pre||f.pre)&&f.re.test(t)) return {a:f.a(),q:f.q}; return null; }
-async function request(t){
-  me(t); quick([]);
+async function request(t,shown){
+  if(!shown) me(t); quick([]); t=t.replace(/^@?포캣(아|야|님)?[,\s]*/,'')||t;
   const u=await understand(t);
   if(!u.ai&&!S.seq.length){ const f=faq(t,true); if(f){ await say(f.a); if(f.q) quick(f.q); else nextQuick(); return; } }
   if(u.ai&&['info','chat','out_of_scope'].includes(u.intent)){ await say(esc(u.reply)); nextQuick(); return; }
   if(u.reset){ resetAll(); return; }
   if(u.thanks){ await say(u.reply?esc(u.reply):rnd(['천만에요, 언제든 불러 주세요.','별말씀을요! 남은 행사 일정도 잘 마치세요.'])); nextQuick(); return; }
   if(u.quiz){ quiz(); return; }
+  if(u.calendar){ calendar(); return; }
+  if(u.invite){ invite(); return; }
   if(u.hotel){ hotel(); return; }
   const had=S.seq.length>0, ch=[];
   if(u.when&&u.when!==S.when){ setWhen(u.when); if(had) ch.push({eve:'오늘 저녁으로',day:'내일 하루로',lunch:'점심시간으로',now:'지금부터 3시간으로'}[u.when]); }
@@ -312,7 +317,7 @@ async function request(t){
 async function flow(){
   S.flowing=true;
   if(!S.when){ await say(S.food==='seafood'&&S.people?`${S.people}분이서 해산물, 좋아요! 언제 시간이 되세요?`:'좋아요! 언제 시간이 되세요?');
-    quick([{label:'세션 끝나고 18–22시',fn:()=>{me('세션 끝나고 저녁');setWhen('eve');flow();}},{label:'점심시간 12:00–13:30',fn:()=>{me('점심시간');setWhen('lunch');flow();}},{label:'지금부터 3시간',fn:()=>{me('지금부터 3시간');setWhen('now');flow();}},{label:'내일 하루 (자유 일정)',fn:()=>{me('내일 하루');setWhen('day');flow();}}]); return; }
+    quick([{label:'📅 캘린더 보고 정하기',fn:()=>{me('캘린더 보고 정할래');calendar();}},{label:'세션 끝나고 18–22시',fn:()=>{me('세션 끝나고 저녁');setWhen('eve');flow();}},{label:'점심시간 12:00–13:30',fn:()=>{me('점심시간');setWhen('lunch');flow();}},{label:'지금부터 3시간',fn:()=>{me('지금부터 3시간');setWhen('now');flow();}},{label:'내일 하루 (자유 일정)',fn:()=>{me('내일 하루');setWhen('day');flow();}}]); return; }
   if(!S.start){ await say('어디서 출발하세요?');
     quick(Object.entries(STARTS).map(([k,p])=>({label:p.name,fn:()=>{me(p.name);S.start=k;flow();}}))); return; }
   if(!S.people){ await say('몇 분이서 다니세요? 식당 자리를 잡을 때 필요해요.');
@@ -325,21 +330,21 @@ function setWhen(w){
     if(f>=1260||f<480){ S.from=600; S.until=780; S.dayTrip=true; S.late=true; } else { S.from=f; S.until=Math.min(f+180,1380); S.late=false; } }
   else if(w==='eve'){ S.from=1080; S.until=1320; } else if(w==='lunch'){ S.from=720; S.until=810; } else { S.from=600; S.until=1080; }
 }
-function resetAll(){ Object.assign(S,{flowing:false,type:null,pace:'calm',people:null,when:null,start:null,food:null,dish:null,sea:false,must:null,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],wantBook:false}); status('무엇이든 맡겨 주세요'); welcome(); }
+function resetAll(){ Object.assign(S,{slot:null,flowing:false,type:null,pace:'calm',people:null,when:null,start:null,food:null,dish:null,sea:false,must:null,rain:false,bar:null,cafe:null,ex:new Set(),seq:[],books:[],wantBook:false}); status('무엇이든 맡겨 주세요'); welcome(); }
 
 // ---------- 코스 ----------
-const WHEN_LABEL=()=>S.late?'내일 오전':S.dayTrip?'내일 하루':S.when==='eve'?'오늘 저녁':S.when==='lunch'?'오늘 점심':'지금부터';
+const WHEN_LABEL=()=>S.when==='slot'&&S.slot?`${S.slot.dd?'내일':'오늘'} ${hm(S.from)}–${hm(S.until)}`:S.late?'내일 오전':S.dayTrip?'내일 하루':S.when==='eve'?'오늘 저녁':S.when==='lunch'?'오늘 점심':'지금부터';
 async function makePlan(){
   S.flowing=false; S.busy=true; quick([]);
   if(S.late) await say('지금은 늦은 시간이라 <b>내일 오전 10시부터 3시간</b> 기준으로 짤게요.');
   status('동선이랑 영업시간 확인하는 중',true); await sleep(1100);
-  S.seq=plan({type:S.type,pace:S.pace,people:S.people||1,from:S.from,until:S.until,start:STARTS[S.start],dayTrip:S.dayTrip,maxMove:S.when==='lunch'?12:0,food:S.food,dish:S.dish,sea:S.sea,must:S.must,rain:S.rain,bar:S.bar,cafe:S.cafe,ex:S.ex});
+  S.seq=plan({type:S.type,pace:S.pace,people:S.people||1,from:S.from,until:S.until,start:STARTS[S.start],dayTrip:S.dayTrip,tomorrow:S.when==='slot'&&S.slot&&S.slot.dd===1,maxMove:(S.when==='lunch'||S.until-S.from<150)?12:0,food:S.food,dish:S.dish,sea:S.sea,must:S.must,rain:S.rain,bar:S.bar,cafe:S.cafe,ex:S.ex});
   S.books=[]; status('무엇이든 맡겨 주세요'); S.busy=false;
   if(!S.seq.length){ await say('이 조건으로는 시간 안에 갈 수 있는 곳을 찾지 못했어요. 시간을 늘리거나 조건을 바꿔 보시겠어요?'); nextQuick(); return; }
   addLog(`${WHEN_LABEL()} 코스를 짰어요 (${S.seq.length}곳)`); document.getElementById('tdot').classList.add('on');
-  const why=[]; why.push(S.type?`<b>${TYPES[S.type].name}</b> 취향`:'여러 취향을 골고루'); if(S.rain) why.push('비 와도 괜찮은 실내 위주'); if(S.dish) why.push(`${S.dish} 식사`); else if(S.food) why.push(S.food==='meat'?'고기 식사':'해산물 식사');
-  await say(`${why.join(', ')}로 <b>${hm(S.until)}</b> 전에 끝나게 짰어요.`);
-  const c=card(itin()); c.querySelector('.open').onclick=()=>sheet();
+  const why=[]; why.push(S.type?`<b>${TYPES[S.type].name}</b> 취향`:'여러 취향 골고루'); if(S.rain) why.push('비 와도 괜찮은 실내 위주'); if(S.dish) why.push(`${S.dish} 식사`); else if(S.food) why.push(S.food==='meat'?'고기 식사':'해산물 식사');
+  await say(`${why.join(' · ')} 기준으로 <b>${hm(S.until)}</b> 전에 끝나게 짰어요.`);
+  planCard(); gsend({t:'plan',data:snap()});
   const it=bookItems();
   if(S.wantBook&&it.length){ S.wantBook=false; await approvals(); return; }
   if(it.length) await say(`예약이 필요한 곳이 <b>${it.length}개</b> 있어요. 하나씩 확인받고 진행할게요.`);
@@ -350,6 +355,7 @@ function nextQuick(){
   const q=[];
   if(S.seq.length&&bookItems().some(x=>!S.books.find(b=>b.key===x.key))) q.push({label:'예약 진행해 줘'});
   if(S.seq.length&&!S.type) q.push({label:'취향 진단하기',fn:()=>{me('취향 진단하기');quiz();}});
+  if(S.seq.length&&!G.open) q.push({label:'👥 친구와 같이 정하기',fn:()=>{me('친구와 같이 정할래');invite();}});
   if(S.seq.length){ q.push({label:S.rain?'비 그쳤어':'비 오면?'}); q.push({label:'다른 코스'}); q.push({label:'고기 먹고 싶어'}); q.push({label:'숙소도 잡아 줘'}); }
   else q.push(...SUGG.slice(0,3).map(s=>({label:s.t})));
   quick(q);
@@ -368,17 +374,18 @@ function itin(){
   return `<div class="art"><div class="art-h"><small>일정표 · ${WHEN_LABEL()}</small><h3>${hm(seq[0].arr)} – ${hm(end)}</h3>
       <p>${esc(STARTS[S.start].name)} 출발 · ${seq.length}곳 · ${taxi.length?`택시 ${taxi.length}번`:'모두 걸어서'}${S.people?` · ${S.people}명`:''}</p></div>
     <div class="mini">${seq.map(x=>`<div><span>${hm(x.arr)}</span>${esc(vname(x.v))}</div>`).join('')}</div>
-    <button class="open">전체 일정 보기</button></div>`;
+    <div class="art-b"><button class="open">전체 일정 보기</button><button class="open inv">${G.open?'친구 초대 링크':'친구와 같이 정하기'}</button></div></div>`;
 }
 function sheet(){
   const el=document.getElementById('sheet'); const end=S.seq[S.seq.length-1].dep;
   el.innerHTML=`<div class="dim"></div><div class="sh" role="dialog" aria-label="전체 일정"><div class="grab"></div>
     <div class="sh-h"><div><small>${WHEN_LABEL()} 일정표</small><h3>${hm(S.seq[0].arr)} – ${hm(end)}</h3></div><button class="x" aria-label="닫기">닫기</button></div>
     <div class="sh-b"><div class="origin">${esc(STARTS[S.start].name)} 출발 · ${hm(S.from)}</div>${stopsHTML(S.seq,true)}
+    <button class="pri sm" id="ics">📅 내 캘린더에 추가</button>
     <p class="fine">이동 시간과 택시비는 거리로 계산한 예상값이에요. 포캣 패스 혜택은 가게와 협의 전 시연용 예시예요.</p></div></div>`;
   el.classList.add('on');
   const close=()=>{ el.classList.remove('on'); setTimeout(()=>el.innerHTML='',250); };
-  el.querySelector('.dim').onclick=close; el.querySelector('.x').onclick=close;
+  el.querySelector('.dim').onclick=close; el.querySelector('.x').onclick=close; el.querySelector('#ics').onclick=addToCalendar;
   const sh=el.querySelector('.sh'); let y0=null, dy=0;
   const down=e=>{ y0=e.clientY; dy=0; sh.style.transition='none'; sh.setPointerCapture(e.pointerId); };
   const mv=e=>{ if(y0==null) return; dy=Math.max(0,e.clientY-y0); sh.style.transform=`translateY(${dy}px)`; };
@@ -443,7 +450,7 @@ async function work(x){
   const cd=code(); c.querySelector('.task').classList.add('fin');
   c.querySelector('.task-h').innerHTML=`<span class="ok">✓</span><b>${esc(x.title.split(' · ')[1]||x.title)} 완료</b><span class="cd">${cd}</span>`;
   S.books.push({key:x.key,title:x.title,state:'완료',code:cd,when:x.k==='hotel'?'오늘 밤':t});
-  addLog(`${x.title} — 완료 (${cd})`);
+  addLog(`${x.title} — 완료 (${cd})`); gsend({t:'sys',text:`${G.name}님이 ${x.title} 예약을 마쳤어요 (${cd})`});
   toast(`${x.title.split(' · ')[1]||x.title} 예약 완료`, `${x.k==='hotel'?'오늘 밤':t}${x.k==='food'||x.k==='exp'?` · ${n}명`:''} · ${cd}`);
 }
 let toastT; function toast(title,sub){ const el=document.getElementById('toast'); el.innerHTML=`${avatar('sm')}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span><time>지금</time>`;
@@ -495,6 +502,8 @@ function renderIdeas(){
   const I=[];
   if(!S.type) I.push({ic:'🧭',t:'내 여행 취향 알아보기',d:'질문 두 개면 코스가 훨씬 잘 맞아요',fn:()=>{ go('chat'); me('내 여행 취향부터 알아볼래'); quiz(); }});
   if(S.seq.length&&bookItems().some(x=>!S.books.find(b=>b.key===x.key))) I.push({ic:'📝',t:'승인을 기다리는 예약이 있어요',d:'식당·택시 예약을 하나씩 확인하고 맡겨 주세요',say:'예약 진행해 줘'});
+  if(S.seq.length&&!G.open) I.push({ic:'👥',t:'친구와 같이 정하기',d:'링크를 보내면 일정을 같이 보고 대화할 수 있어요',fn:()=>{ go('chat'); me('친구와 같이 정할래'); invite(); }});
+  I.unshift({ic:'📅',t:'캘린더 보고 빈 시간 찾기',d:'행사 일정 사이 빈 시간에 맞춰 코스를 짜요',fn:()=>{ go('chat'); me('캘린더 보고 정할래'); calendar(); }});
   if(S.seq.length&&!S.rain) I.push({ic:'☔',t:'비가 오면 실내 코스로 바꿔 둘까요?',d:'지금 일정에서 바깥 장소만 실내로 바꿔요',say:'비 오면 실내로 바꿔 줘'});
   if(S.seq.length&&!S.books.find(b=>b.key.startsWith('hotel'))) I.push({ic:'🏨',t:'오늘 밤 숙소도 잡아 둘까요?',d:'코스 끝나는 곳 가까운 숙소로',say:'숙소도 잡아 줘'});
   I.push({ic:'🌙',t:'오늘 세션 끝나고 저녁 코스',d:'행사장에서 출발해 22시 전에 끝나요',say:'오늘 세션 끝나고 저녁 코스 짜 줘'});
@@ -509,6 +518,174 @@ function renderIdeas(){
   el.querySelectorAll('.ideas button').forEach(b=>b.onclick=()=>{ const x=I[+b.dataset.i]; if(S.busy) return; if(x.fn) x.fn(); else { go('chat'); request(x.say); } });
 }
 
+// ============================================================
+// 캘린더 (피클처럼: 일정을 읽고 빈 시간을 찾아 먼저 제안)
+// 일정 제목·장소는 이 기기 안에서만 쓰고, AI 서버나 다른 곳으로 보내지 않는다.
+// Google 연결: index.html 의 window.POCAT_GCID 에 OAuth 클라이언트 ID가 있으면 실제 캘린더(읽기 전용)를, 없으면 시연용 행사 일정을 쓴다.
+// ============================================================
+const GCID=window.POCAT_GCID||'';
+const pad=n=>String(n).padStart(2,'0');
+const minOf=d=>d.getHours()*60+d.getMinutes();
+function loadGIS(){ return new Promise((res,rej)=>{ if(window.google&&google.accounts&&google.accounts.oauth2) return res();
+  const sc=document.createElement('script'); sc.src='https://accounts.google.com/gsi/client'; sc.async=true; sc.onload=()=>res(); sc.onerror=rej; document.head.appendChild(sc); }); }
+async function googleEvents(){
+  await loadGIS();
+  const tok=await new Promise((res,rej)=>{ google.accounts.oauth2.initTokenClient({client_id:GCID,scope:'https://www.googleapis.com/auth/calendar.events.readonly',
+    callback:r=>r&&r.access_token?res(r.access_token):rej(r),error_callback:rej}).requestAccessToken(); });
+  const d0=new Date(); d0.setHours(0,0,0,0); const d1=new Date(d0); d1.setDate(d1.getDate()+2);
+  const r=await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=50&timeMin=${d0.toISOString()}&timeMax=${d1.toISOString()}`,{headers:{Authorization:'Bearer '+tok}});
+  const j=await r.json(); if(!j.items) throw new Error('calendar');
+  return j.items.filter(e=>e.start&&e.start.dateTime&&e.end&&e.end.dateTime).map(e=>({title:e.summary||'일정',loc:e.location||'',s:new Date(e.start.dateTime),e:new Date(e.end.dateTime)}));
+}
+function demoEvents(){
+  const at=(dd,h,m)=>{ const x=new Date(); x.setDate(x.getDate()+dd); x.setHours(h,m,0,0); return x; };
+  const day=dd=>[{title:'오전 세션 · 기조 발표',loc:EVENT.venue,s:at(dd,10,0),e:at(dd,12,0)},{title:'오후 세션 · 팀 멘토링',loc:EVENT.venue,s:at(dd,13,30),e:at(dd,17,30)}];
+  return [...day(0),...day(1)];
+}
+// 하루 08:00~22:00 중 일정 사이 빈 시간(60분 이상) 찾기. 일정이 끝나면 10분 뒤부터
+function freeSlots(evs,nowDate){
+  const now=nowDate||new Date(), out=[];
+  for(const dd of [0,1]){
+    const day=new Date(now); day.setDate(day.getDate()+dd);
+    const list=evs.filter(e=>e.s.toDateString()===day.toDateString()).sort((a,b)=>a.s-b.s);
+    let t=dd===0?Math.max(480,Math.ceil((minOf(now)+10)/10)*10):480, prev=null;
+    const push=(from,until)=>{ if(until-from>=60&&(prev||until>660)) out.push({dd,from,until,after:prev,start:prev&&/스테이|poex|포엑스|행사|컨벤션|세션|센터/i.test(prev.loc+' '+prev.title)?'venue':null}); };
+    for(const e of list){ const es=minOf(e.s), ee=minOf(e.e); push(t,Math.min(es,1320)); if(ee+10>t){ t=Math.ceil((ee+10)/10)*10; prev=e; } }
+    push(t,1320);
+  }
+  return out;
+}
+const slotKind=x=>x.from>=1020?'저녁':(x.from>=660&&x.until<=870?'점심':'');
+const slotLabel=x=>`${x.dd?'내일':'오늘'} ${slotKind(x)?slotKind(x)+' ':''}${hm(x.from)}–${hm(x.until)}`;
+async function calendar(){
+  quick([]); S.busy=true; status('캘린더 확인하는 중',true);
+  let evs, demo=!GCID;
+  try{ evs=demo?demoEvents():await googleEvents(); }
+  catch(e){ demo=true; evs=demoEvents(); S.busy=false; await say('Google 캘린더를 불러오지 못해서, 시연용 행사 일정으로 보여 드릴게요.'); S.busy=true; }
+  await sleep(700); S.busy=false; status('무엇이든 맡겨 주세요');
+  const sl=freeSlots(evs).slice(0,3);
+  const showDay=sl.length?sl[0].dd:0, dayEv=evs.filter(e=>{ const d=new Date(); d.setDate(d.getDate()+showDay); return e.s.toDateString()===d.toDateString(); });
+  const rows=[...dayEv.map(e=>({m:minOf(e.s),h:`<div><span>${hm(minOf(e.s))}</span>${esc(e.title)}</div>`})),
+    ...sl.filter(x=>x.dd===showDay).map(x=>({m:x.from,h:`<div class="free"><span>${hm(x.from)}</span>빈 시간 · ${hm(x.until)}까지</div>`}))].sort((a,b)=>a.m-b.m);
+  card(`<div class="art cal"><div class="art-h"><small>${demo?`시연용 일정 · ${esc(EVENT.name)}`:'Google 캘린더'}</small><h3>${showDay?'내일':'오늘'} 일정</h3></div>
+    <div class="mini">${rows.map(r=>r.h).join('')||'<div>일정이 없어요</div>'}</div>
+    <p class="cal-n">일정 내용은 이 휴대폰 안에서만 보고, 어디에도 보내지 않아요.</p></div>`);
+  addLog(`캘린더에서 빈 시간 ${sl.length}개를 찾았어요`);
+  if(!sl.length){ await say('오늘과 내일은 빈 시간이 거의 없네요. 일정이 끝나는 시간을 알려 주시면 그 뒤로 짜 드릴게요.'); nextQuick(); return; }
+  const x=sl[0], a=x.after;
+  await say(a?`캘린더를 보니 <b>${esc(a.title)}</b> 일정이 ${hm(minOf(a.e))}에 끝나고, ${hm(x.until)}까지는 일정이 없어요. 이 시간에 맞춰 코스를 짜 드릴까요?`
+    :`캘린더를 보니 <b>${slotLabel(x)}</b>이 비어 있어요. 이 시간에 맞춰 코스를 짜 드릴까요?`);
+  quick(sl.map(y=>({label:slotLabel(y),fn:()=>{ me(`${slotLabel(y)}에 맞춰 짜 줘`); useSlot(y); }})).concat([{label:'괜찮아요',fn:()=>{ me('괜찮아요'); say('알겠어요. 필요하시면 언제든 불러 주세요!').then(nextQuick); }}]));
+}
+function useSlot(x){ S.when='slot'; S.slot=x; S.from=x.from; S.until=x.until; S.late=false; S.dayTrip=x.dd===1&&x.until-x.from>=360; if(x.start) S.start=x.start; flow(); }
+
+// ---------- 내 캘린더에 추가 (.ics 파일: 아이폰·안드로이드·구글·아웃룩 모두 열림) ----------
+function makeICS(){
+  const d=new Date(); if(S.dayTrip||S.late||(S.when==='slot'&&S.slot&&S.slot.dd===1)) d.setDate(d.getDate()+1);
+  const utc=m=>{ const x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),0,m-540)); return x.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''); };
+  const e=t=>String(t).replace(/\\/g,'\\\\').replace(/[,;]/g,c=>'\\'+c).replace(/\n/g,'\\n');
+  const stamp=utc(minOf(new Date())), L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Pocat//Pohang//KO','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+  S.seq.forEach((x,i)=>{ L.push('BEGIN:VEVENT',`UID:pocat-${Date.now()}-${i}@pohangvibe.github.io`,`DTSTAMP:${stamp}`,`DTSTART:${utc(x.arr)}`,`DTEND:${utc(x.dep)}`,
+    `SUMMARY:${e('[포캣] '+vname(x.v))}`,`LOCATION:${e(vname(x.v)+', 포항')}`,`DESCRIPTION:${e((vmenu(x.v)?vmenu(x.v)+'\n':'')+vlink(x.v))}`,'END:VEVENT'); });
+  L.push('END:VCALENDAR'); return L.join('\r\n');
+}
+function addToCalendar(){
+  const url=URL.createObjectURL(new Blob([makeICS()],{type:'text/calendar;charset=utf-8'}));
+  const a=document.createElement('a'); a.href=url; a.download='pocat-일정.ics'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000);
+  addLog('일정을 캘린더 파일로 내보냈어요'); toast('캘린더 파일을 만들었어요','열면 내 캘린더에 일정이 추가돼요');
+}
+
+// ============================================================
+// 친구와 같이 (그룹 대화) — 피클처럼 같은 대화방에서 일정을 보고 이야기하기
+// 서버(Cloudflare Durable Object)는 메시지만 전달·보관하고, 대화방은 마지막 활동 48시간 뒤 지워진다.
+// 이름은 닉네임만 받는다. '포캣'을 부르면 보낸 사람의 기기에서 포캣이 답하고, 그 답과 바뀐 일정을 모두에게 보낸다.
+// ============================================================
+const WS_URL=AI_URL?AI_URL.replace(/^http/,'ws').replace(/\/$/,''):'';
+const ROOM_IN=(location.search.match(/[?&]room=([a-z0-9]{6,16})/)||[])[1]||null;
+const G={id:null,ws:null,name:null,names:[],open:false,mine:new Set(),seen:new Set()};
+try{ G.name=localStorage.getItem('pocatName')||null; }catch(e){}
+function gsend(m){ if(!G.open||G.mute) return; m.cid=Math.random().toString(36).slice(2,10); G.mine.add(m.cid); try{ G.ws.send(JSON.stringify(m)); }catch(e){} }
+function safe(html){ const doc=new DOMParser().parseFromString(String(html).slice(0,4000),'text/html'); let o='';
+  const walk=n=>{ for(const c of n.childNodes){ if(c.nodeType===3) o+=esc(c.textContent); else if(c.nodeName==='BR') o+='<br>'; else if(c.nodeName==='B'){ o+='<b>'; walk(c); o+='</b>'; } else walk(c); } };
+  walk(doc.body); return o; }
+function peer(name,html){ clearWelcome(); const r=document.createElement('div'); r.className='msg peer';
+  r.innerHTML=`<span class="pav">${esc(String(name||'?').slice(0,1))}</span><div><small class="pn">${esc(name)}</small><div class="bub">${html}</div></div>`; logEl.appendChild(r); scroll(); }
+function sys(text){ const r=document.createElement('div'); r.className='sys'; r.textContent=text; logEl.appendChild(r); scroll(); }
+function snap(){ return {when:S.when,from:S.from,until:S.until,start:S.start,people:S.people,food:S.food,dish:S.dish,rain:S.rain,bar:S.bar,cafe:S.cafe,pace:S.pace,type:S.type,dayTrip:S.dayTrip,late:S.late,slot:S.slot,
+  seq:S.seq.map(x=>[x.v.id,x.arr,x.dep,x.mv.mode,x.mv.min,Math.round(x.mv.cost||0)])}; }
+function applyPlan(d){
+  if(!d||!Array.isArray(d.seq)||!STARTS[d.start]) return false;
+  const seq=d.seq.filter(a=>Array.isArray(a)&&V[a[0]]).slice(0,10).map(([id,arr,dep,mode,min,cost])=>({v:V[id],arr:+arr||0,dep:+dep||0,mv:{mode:mode==='taxi'?'taxi':'walk',min:+min||0,cost:+cost||0}}));
+  if(!seq.length) return false;
+  const pick=(k,ok)=>ok(d[k])?d[k]:null;
+  Object.assign(S,{when:pick('when',v=>['eve','lunch','now','day','slot'].includes(v)),from:+d.from||0,until:+d.until||0,start:d.start,people:pick('people',v=>v>0&&v<=20),
+    food:pick('food',v=>['meat','seafood'].includes(v)),dish:typeof d.dish==='string'?d.dish.slice(0,10):null,rain:!!d.rain,bar:d.bar===true?true:d.bar===false?false:null,cafe:d.cafe===true?true:d.cafe===false?false:null,
+    pace:d.pace==='lively'?'lively':'calm',type:TYPES[d.type]?d.type:S.type,dayTrip:!!d.dayTrip,late:!!d.late,slot:d.slot&&typeof d.slot.from==='number'?{dd:d.slot.dd?1:0,from:d.slot.from,until:d.slot.until}:null,seq,books:[]});
+  return true;
+}
+function planCard(){ const c=card(itin()); c.querySelector('.open').onclick=()=>sheet(); c.querySelector('.inv').onclick=()=>{ if(S.busy) return; if(G.open) shareRoom(); else { me('친구와 같이 정할래'); invite(); } }; return c; }
+function onRoom(m){
+  if(!m||typeof m!=='object') return;
+  if(m.t==='hist'){ G.mute=true; (m.list||[]).forEach(onRoom); G.mute=false; if(S.seq.length) nextQuick(); return; }
+  if(m.t==='presence'){ const was=G.names; G.names=(m.names||[]).map(String);
+    if(was.length) G.names.filter(n=>!was.includes(n)).forEach(n=>sys(`${n}님이 들어왔어요`));
+    groupStatus(); return; }
+  if(m.cid&&G.mine.has(m.cid)) return;
+  const k=m.cid||(m.at+'|'+m.from); if(G.seen.has(k)) return; G.seen.add(k);
+  if(m.t==='msg') peer(m.from,esc(String(m.text||'').slice(0,500)));
+  else if(m.t==='cat'){ clearWelcome(); row(`<div class="bub">${safe(m.html)}</div>`,'cat'); }
+  else if(m.t==='plan'){ if(applyPlan(m.data)){ planCard(); document.getElementById('tdot').classList.add('on'); if(!G.mute) nextQuick(); } }
+  else if(m.t==='sys') sys(String(m.text||'').slice(0,120));
+}
+const groupLabel=()=>`그룹 대화 · ${G.names.length}명${G.names.length?' ('+G.names.slice(0,3).join(', ')+(G.names.length>3?' 외':'')+')':''}`;
+function groupStatus(){ if(!G.open) return; status(groupLabel());
+  document.getElementById('txt').placeholder='친구들과 대화 · 포캣을 부르려면 "포캣"으로 시작'; }
+function connect(id){ return new Promise(res=>{
+  let ws; try{ ws=new WebSocket(`${WS_URL}/room/${id}?name=${encodeURIComponent(G.name)}`); }catch(e){ return res(false); }
+  G.ws=ws; G.id=id; let done=false;
+  ws.onopen=()=>{ G.open=true; done=true; res(true); };
+  ws.onerror=()=>{ if(!done){ done=true; res(false); } };
+  ws.onmessage=e=>{ let m; try{ m=JSON.parse(e.data); }catch(err){ return; } onRoom(m); };
+  ws.onclose=()=>{ const was=G.open; G.open=false; if(was){ status('다시 연결하는 중',true); setTimeout(()=>{ if(!G.open) connect(id).then(ok=>{ if(ok) groupStatus(); }); },2500); } };
+}); }
+function askName(text){ return new Promise(res=>{
+  const c=card(`<div class="namec"><p>${text}</p><form><input maxlength="12" placeholder="예: 미래, 민수" value="${esc(G.name||'')}" aria-label="닉네임"><button class="pri sm">확인</button></form><small>실명 말고 닉네임도 괜찮아요. 친구들에게만 보여요.</small></div>`);
+  const f=c.querySelector('form'), i=c.querySelector('input'); setTimeout(()=>i.focus(),50);
+  f.onsubmit=e=>{ e.preventDefault(); const v=i.value.trim().slice(0,12); if(!v) return; G.name=v; try{ localStorage.setItem('pocatName',v); }catch(er){} c.querySelector('form').innerHTML=`<b>${esc(v)}</b>`; res(v); };
+}); }
+async function invite(){
+  quick([]);
+  if(!WS_URL){ await say('그룹 대화는 서버가 연결된 버전에서만 쓸 수 있어요.'); nextQuick(); return; }
+  if(G.open){ await shareRoom(); nextQuick(); return; }
+  await say('친구들과 같은 대화방에서 일정을 보고 함께 정할 수 있어요. 친구들에게 보여 드릴 이름을 알려 주세요.');
+  await askName('내 이름 (닉네임)');
+  S.busy=true; status('대화방 만드는 중',true);
+  const ok=await connect(Math.random().toString(36).slice(2,10)); S.busy=false;
+  if(!ok){ status('무엇이든 맡겨 주세요'); await say('대화방을 열지 못했어요. 잠시 뒤 다시 시도해 주세요.'); nextQuick(); return; }
+  groupStatus(); addLog('친구와 함께 보는 대화방을 열었어요');
+  if(S.seq.length) gsend({t:'plan',data:snap()});
+  await say('대화방을 열었어요. 링크를 받은 친구가 들어오면 지금 일정을 함께 보고, 누구든 <b>"포캣"</b>을 불러 코스를 바꾸거나 예약을 맡길 수 있어요.');
+  await shareRoom(); nextQuick();
+}
+async function shareRoom(){
+  const url=`${location.origin}${location.pathname}?room=${G.id}`, text=`포캣에서 ${S.seq.length?WHEN_LABEL()+' ':''}포항 일정 같이 정해요!`;
+  if(navigator.share){ try{ await navigator.share({title:'포캣 · 같이 정하기',text,url}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  try{ await navigator.clipboard.writeText(text+'\n'+url); toast('초대 링크를 복사했어요','친구에게 붙여 넣어 보내 주세요'); }
+  catch(e){ card(`<div class="namec"><p>이 링크를 친구에게 보내 주세요</p><input readonly value="${esc(url)}" onclick="this.select()"></div>`); }
+}
+function joinScreen(){
+  logEl.innerHTML=`<div class="hello" id="hello">${avatar('xl')}<span class="evt">👥 친구가 초대했어요</span>
+    <h2>같이 포항 일정 정해요</h2><p>친구가 포캣과 짜고 있는 일정을 함께 보고,<br>대화하면서 정할 수 있어요.</p>
+    <form class="namec join"><input maxlength="12" placeholder="내 이름 (닉네임)" value="${esc(G.name||'')}" aria-label="닉네임"><button class="pri">들어가기</button></form>
+    <small class="fine">실명 말고 닉네임도 괜찮아요. 대화방은 48시간 뒤 사라져요.</small></div>`;
+  const f=logEl.querySelector('form'), i=f.querySelector('input');
+  f.onsubmit=async e=>{ e.preventDefault(); const v=i.value.trim().slice(0,12); if(!v){ i.focus(); return; } G.name=v; try{ localStorage.setItem('pocatName',v); }catch(er){}
+    f.querySelector('button').disabled=true; const ok=await connect(ROOM_IN);
+    if(!ok){ f.querySelector('button').disabled=false; toast('대화방에 들어가지 못했어요','링크가 만료됐을 수 있어요'); return; }
+    clearWelcome(); groupStatus(); sys(`${v}님으로 들어왔어요`); nextQuick(); };
+  quick([]);
+}
+
 // ---------- 시작 ----------
 shell();
-window.__pocat={S,plan,ALL,TYPES,STARTS,request,bookItems};
+window.__pocat={S,G,plan,ALL,TYPES,STARTS,request,bookItems,freeSlots,demoEvents,calendar,invite,ics:makeICS};
